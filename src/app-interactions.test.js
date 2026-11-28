@@ -67,7 +67,7 @@ describe("local interface interactions", () => {
         const feedbackButton = await waitForElement(".loyalty-layout ~ .page-links [data-action='feedback']");
 
         const database = JSON.parse(localStorage.getItem("hachi-conecta-demo-v1"));
-        expect(database.schemaVersion).toBe(5);
+        expect(database.schemaVersion).toBe(6);
         expect(database.users.filter((user) => Number(user.funcao) === 0)).toHaveLength(7);
         expect(database.stampEvents.length).toBeGreaterThan(0);
         expect(database.feedbacks.some((item) => item.comentario === ".sjcyp9e")).toBe(false);
@@ -162,8 +162,10 @@ describe("local interface interactions", () => {
         await waitForElement('[data-action="generate-dashboard-report"]');
 
         expect(document.querySelector(".dashboard-rating-card #rating-notes-heading").textContent).toBe("Notas das avaliações");
-        expect(document.querySelector(".kpi-card:nth-child(2) .kpi-value").textContent).toBe("1");
-        expect(document.querySelector(".kpi-card:nth-child(2) .kpi-trend").classList.contains("is-positive")).toBe(true);
+        expect([...document.querySelectorAll(".kpi-card .kpi-label")].map((el) => el.textContent)).toEqual(["Vendas com fidelidade", "Ticket médio", "Clientes que voltaram", "Clientes satisfeitos"]);
+        expect(document.querySelector(".kpi-card:nth-child(1) .kpi-value").textContent).toMatch(/^R\$\s?[\d.,]+$/);
+        expect(document.querySelectorAll("#flow-heading, #origin-heading, #loyalty-heading, #themes-heading")).toHaveLength(4);
+        expect(document.querySelectorAll(".insight-columns .insight-bar-row").length).toBe(11);
         expect(document.querySelectorAll(".feedback-item")).toHaveLength(3);
         expect(document.querySelector(".location-list").querySelectorAll(".location-row")).toHaveLength(5);
 

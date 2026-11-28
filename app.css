@@ -2175,3 +2175,47 @@ h3 {
     .loyalty-steps,
     .event-card-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Painel: respiro entre filtros, indicadores e cartões seguintes */
+.filter-row + .grid-4,
+.filter-row + .grid-4 + .dashboard-rating-card,
+.grid-4 + .dashboard-rating-card,
+.dashboard-rating-card + .dashboard-content { margin-top: 18px; }
+.alert + .filter-row,
+.alert + .state-skeleton { margin-top: 16px; }
+.dashboard-header { margin-bottom: 8px; }
+
+/* Indicadores da loja (Liberdade) */
+.insight-row-top { margin-top: 18px; }
+.insight-row { margin-top: 18px; }
+.insight-lead { margin: 0; color: var(--cor-texto); line-height: 1.5; }
+.insight-subtitle { margin: 4px 0 8px; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--cor-texto-secundario); }
+.insight-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.insight-bars { display: grid; gap: 10px; }
+.insight-bar-row { display: grid; grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 0.9rem; }
+.insight-bar-label { font-weight: 600; color: var(--cor-texto); }
+.insight-bar-track { height: 12px; border-radius: var(--raio-total); background: var(--cor-superficie-desabilitada); overflow: hidden; }
+.insight-bar-fill { display: block; height: 100%; border-radius: var(--raio-total); background: var(--cor-primaria); min-width: 0; }
+.insight-bar-row.is-peak .insight-bar-fill { background: linear-gradient(90deg, #d98a3a, #b66a12); }
+.insight-bar-value { min-width: 64px; text-align: right; color: var(--cor-texto-secundario); font-variant-numeric: tabular-nums; }
+.insight-tag { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: var(--raio-total); background: var(--cor-secundaria); color: var(--cor-primaria); font-size: 0.72rem; font-weight: 700; }
+.insight-footnote { margin: 0; color: var(--cor-texto-secundario); font-size: 0.82rem; line-height: 1.45; }
+.insight-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.insight-tile { display: grid; gap: 2px; padding: 14px; border: 1px solid var(--cor-borda); border-radius: 14px; background: var(--cor-fundo); }
+.insight-tile strong { font-size: 1.8rem; line-height: 1.1; color: var(--cor-primaria); }
+.insight-tile span { font-weight: 600; font-size: 0.9rem; }
+.insight-tile small { color: var(--cor-texto-secundario); font-size: 0.78rem; }
+.insight-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.insight-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--cor-borda); border-radius: 12px; background: var(--cor-superficie); }
+.insight-list strong { color: var(--cor-primaria); white-space: nowrap; }
+@media (max-width: 900px) {
+    .insight-columns, .insight-tiles { grid-template-columns: minmax(0, 1fr); }
+    .insight-bar-row { grid-template-columns: minmax(84px, 120px) minmax(0, 1fr) auto; }
+}
+
+.insight-bars.is-stacked .insight-bar-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+.insight-bars.is-stacked .insight-bar-track { grid-column: 1 / -1; order: 3; }
+.insight-bars.is-stacked .insight-bar-value { min-width: 0; }
+.insight-row-top { align-items: stretch; }
+.insight-themes { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--cor-borda); display: grid; gap: 10px; }
+.insight-themes .insight-subtitle { margin: 0; }

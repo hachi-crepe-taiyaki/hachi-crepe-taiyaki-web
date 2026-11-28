@@ -17,7 +17,7 @@
     const MIN_PURCHASE = 40;
     const STAMPS_FOR_REWARD = 12;
     const MODAL_CLOSE_DURATION = 220;
-    const DEMO_SCHEMA_VERSION = 5;
+    const DEMO_SCHEMA_VERSION = 6;
 
     const routeNames = new Set([
         "home", "register-1", "register-2", "login", "loyalty",
@@ -179,6 +179,14 @@
 
     function dateDaysAgo(days) {
         return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    }
+
+    // Compras de exemplo com horário de funcionamento realista (11h–18h) para o painel.
+    function seedPurchaseDate(days, salt) {
+        const date = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+        const hours = [11, 12, 12, 13, 13, 14, 15, 15, 16, 17];
+        date.setHours(hours[Math.abs(salt) % hours.length], (Math.abs(salt) * 7) % 60, 0, 0);
+        return date.toISOString();
     }
 
     function createSeedDatabase() {
@@ -347,7 +355,7 @@
             const count = Number(user.selos || 0) + (redemptionCounts.get(user.idUsuario) || 0) * STAMPS_FOR_REWARD;
             for (let index = 0; index < count; index++) {
                 const codigo = `H${String(user.idUsuario).slice(-2)}${String(index + 1).padStart(3, "0")}`;
-                const dataHora = dateDaysAgo(Math.min(89, (count - index) * 2 + index % 3));
+                const dataHora = seedPurchaseDate(Math.min(89, (count - index) * 2 + index % 3), user.idUsuario + index);
                 const valor = 40 + ((user.idUsuario + index * 7) % 46);
                 stampEvents.push({ id: `seed-${user.idUsuario}-${index + 1}`, idUsuario: user.idUsuario, codigo, valorCompra: valor, dataHora, exemplo: true });
                 codes.push({ codigo, valor, used: true, idUsuario: user.idUsuario, dataHora, usedAt: dataHora, exemplo: true });
@@ -435,6 +443,7 @@
                 seed.redemptions.forEach((item) => {
                     if (!existingRedemptionIds.has(String(item.id))) database.redemptions.push(item);
                 });
+                database.stampEvents = database.stampEvents.filter((item) => !item.exemplo);
                 const existingStampIds = new Set(database.stampEvents.map((item) => String(item.id)));
                 seed.stampEvents.forEach((item) => {
                     if (!existingStampIds.has(String(item.id))) database.stampEvents.push(item);
@@ -913,12 +922,19 @@
         const previousRedemptions = filterByPeriod(dashboard.redemptions, "dataHora", periodDays, 1);
         const previousCustomers = filterByPeriod(users, "criadoEm", periodDays, 1);
         const average = averageRating(periodFeedbacks);
-        const previousAverage = averageRating(previousFeedbacks);
+        const revenue = sumPurchases(periodStamps);
+        const previousRevenue = sumPurchases(previousStamps);
+        const ticket = periodStamps.length ? revenue / periodStamps.length : 0;
+        const previousTicket = previousStamps.length ? previousRevenue / previousStamps.length : 0;
+        const returning = returningCustomers(periodStamps);
+        const previousReturning = returningCustomers(previousStamps);
+        const happy = satisfaction(periodFeedbacks);
+        const previousHappy = satisfaction(previousFeedbacks);
         const metrics = [
-            { label: "Avaliação média", value: `${average.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`, note: `${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} no período`, trend: metricTrend(average, previousAverage, periodDays, true) },
-            { label: "Clientes novos", value: newCustomers.length.toLocaleString("pt-BR"), note: periodDays ? `Cadastros nos últimos ${periodDays} dias` : "Cadastros desde o início", trend: metricTrend(newCustomers.length, previousCustomers.length, periodDays) },
-            { label: "Selos emitidos", value: periodStamps.length.toLocaleString("pt-BR"), note: "Compras elegíveis registradas no período", trend: metricTrend(periodStamps.length, previousStamps.length, periodDays) },
-            { label: "Resgates realizados", value: periodRedemptions.length.toLocaleString("pt-BR"), note: "Recompensas trocadas no período", trend: metricTrend(periodRedemptions.length, previousRedemptions.length, periodDays) }
+            { label: "Vendas com fidelidade", value: formatCurrency(revenue), note: `${periodStamps.length} ${periodStamps.length === 1 ? "compra registrada" : "compras registradas"} com selo`, trend: metricTrend(revenue, previousRevenue, periodDays, false, previousStamps.length > 0, "currency") },
+            { label: "Ticket médio", value: periodStamps.length ? formatCurrency(ticket) : "—", note: "Valor médio por compra com selo", trend: metricTrend(ticket, previousTicket, periodDays, false, periodStamps.length > 0 && previousStamps.length > 0, "currency") },
+            { label: "Clientes que voltaram", value: returning.buyers ? `${Math.round(returning.rate)}%` : "—", note: returning.buyers ? `${returning.back} de ${returning.buyers} ${returning.buyers === 1 ? "cliente" : "clientes"} com 2+ compras` : "Sem compras no período", trend: metricTrend(returning.rate, previousReturning.rate, periodDays, false, returning.buyers > 0 && previousReturning.buyers > 0, "pp") },
+            { label: "Clientes satisfeitos", value: happy.total ? `${Math.round(happy.rate)}%` : "—", note: happy.total ? `Notas 4–5★ · média ${average.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} em ${happy.total}` : "Sem avaliações no período", trend: metricTrend(happy.rate, previousHappy.rate, periodDays, false, happy.total > 0 && previousHappy.total > 0, "pp") }
         ];
         return `${header({ authenticated: true, admin: true })}
         <main id="main-content" class="page page-wide" role="main">
@@ -930,55 +946,177 @@
                 <button class="admin-tab" type="button" role="tab" data-admin-tab="overview" aria-selected="${state.adminTab === "overview"}">Visão Geral</button>
                 <button class="admin-tab" type="button" role="tab" data-admin-tab="clients" aria-selected="${state.adminTab === "clients"}">Clientes</button>
             </div>
-            ${state.adminTab === "clients" ? clientInsightsScreen(users) : dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, metrics })}
+            ${state.adminTab === "clients" ? clientInsightsScreen(users) : dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, newCustomers, metrics })}
         </main>
         ${footer()}`;
     }
 
-    function dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, metrics }) {
+    function dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, newCustomers, metrics }) {
         const locations = locationSummary(users);
         const visibleLocations = state.showAllLocations ? locations : locations.slice(0, 5);
         const matchingFeedbacks = filteredFeedbacks(dashboard.feedbacks);
         const recent = state.showAllFeedback ? matchingFeedbacks : matchingFeedbacks.slice(0, 3);
+        const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
         return `<div class="alert alert-warning"><p>Os dados são salvos neste navegador; perfis e interações iniciais são exemplos fictícios.</p></div>
             ${state.dashboardLoading ? `<div class="grid grid-4">${Array.from({ length: 4 }, () => `<div class="card stack"><div class="skeleton" style="width:45%"></div><div class="skeleton" style="height:34px"></div><div class="skeleton"></div></div>`).join("")}</div>` : ""}
             ${state.dashboardError ? `<div class="alert alert-error" role="alert"><p>${escapeHtml(state.dashboardError)} <button class="btn btn-quiet btn-small" type="button" data-action="refresh-dashboard">Tentar novamente</button></p></div>` : ""}
             <div class="filter-row">
                 <h2 class="sr-only">Período dos indicadores</h2>
-                <div class="period-pills" aria-label="Período dos feedbacks">
+                <div class="period-pills" aria-label="Período dos indicadores">
                     ${[7, 30, 90, 0].map((days) => `<button class="pill" type="button" data-period="${days}" aria-pressed="${state.selectedPeriod === days}">${days ? `${days} dias` : "Todos"}</button>`).join("")}
-                </div><div class="dashboard-actions"><span class="meta">${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} · ${periodStamps.length} selos · ${periodRedemptions.length} resgates</span><button class="btn btn-secondary btn-small" type="button" data-action="generate-dashboard-report">Gerar relatório</button></div>
+                </div><div class="dashboard-actions"><span class="meta">${plural(periodStamps.length, "selo", "selos")} · ${plural(periodRedemptions.length, "resgate", "resgates")} · ${plural(newCustomers.length, "cliente novo", "clientes novos")} · ${plural(periodFeedbacks.length, "avaliação", "avaliações")}</span><button class="btn btn-secondary btn-small" type="button" data-action="generate-dashboard-report">Gerar relatório</button></div>
             </div>
             <section class="grid grid-4" aria-label="Indicadores">
                 ${metrics.map((metric) => `<article class="card kpi-card"><p class="kpi-label">${escapeHtml(metric.label)}</p><p class="kpi-value">${escapeHtml(metric.value)}</p><p class="kpi-note">${escapeHtml(metric.note)}</p><div class="kpi-trend ${metric.trend.className}" aria-label="${escapeHtml(metric.trend.label)}"><span aria-hidden="true">${metric.trend.icon}</span><span>${escapeHtml(metric.trend.text)}</span></div></article>`).join("")}
             </section>
-            <section class="card dashboard-rating-card" aria-labelledby="rating-notes-heading">
-                <div class="dashboard-rating-heading"><div><p class="eyebrow">Experiência do cliente</p><h2 id="rating-notes-heading">Notas das avaliações</h2></div><span class="badge">${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} no período</span></div>
-                ${ratingDistributionMarkup(periodFeedbacks)}
-            </section>
-            <div class="dashboard-content">
-                <section class="card stack" aria-labelledby="feedback-heading">
-                    <div class="filter-row"><div><p class="eyebrow">A voz dos clientes</p><h2 id="feedback-heading">Feedbacks recebidos</h2></div><span class="badge">${matchingFeedbacks.length} ${state.selectedRatingFilter === "Todas" ? "no período" : "correspondentes"}</span></div>
-                    <div class="field feedback-search-field"><label for="feedback-search">Pesquisar nos comentários</label><input id="feedback-search" class="input" type="search" data-focus-key="feedback-search" data-feedback-search value="${escapeHtml(state.feedbackSearch)}" placeholder="Digite uma palavra ou trecho do comentário" autocomplete="off"></div>
-                    <div class="rating-filters" aria-label="Filtrar por nota">
-                        ${["Todas", 5, 4, 3, 2, 1].map((rating) => `<button class="pill" type="button" data-rating-filter="${rating}" aria-pressed="${String(state.selectedRatingFilter) === String(rating)}">${rating === "Todas" ? "Todas" : `${rating} estrela(s)`}</button>`).join("")}
-                    </div>
-                    ${recent.length
-                        ? `<div class="feedback-list">${recent.map((item) => feedbackCard(item, users)).join("")}</div>`
-                        : `<div class="empty-state"><strong>${state.feedbackSearch ? "Nenhum comentário encontrado." : "Nenhum feedback registrado neste período."}</strong><span>${state.feedbackSearch ? "Tente outra palavra ou limpe a busca." : "As avaliações enviadas aparecerão aqui."}</span></div>`}
-                    ${matchingFeedbacks.length > 3 ? `<button class="btn btn-quiet btn-small list-toggle" type="button" data-focus-key="feedback-list-toggle" data-action="toggle-feedback-list">${state.showAllFeedback ? "Mostrar menos" : `Mostrar todos (${matchingFeedbacks.length})`}</button>` : ""}
+            <div class="dashboard-content insight-row-top">
+                <section class="card stack" aria-labelledby="flow-heading">
+                    <div><p class="eyebrow">Movimento da loja</p><h2 id="flow-heading">Quando a Liberdade compra</h2></div>
+                    ${storeFlowMarkup(periodStamps)}
                 </section>
-                <aside class="stack">
-                    <section class="card">
-                        <p class="eyebrow">Perfil dos clientes</p>
-                        <h2>Distribuição por cidade e região</h2>
-                        ${locations.length
-                            ? `<div class="location-list">${visibleLocations.map((item) => `<div class="location-row"><div class="location-label"><span>${escapeHtml(item.name)}</span><strong>${item.percent}%</strong></div><div class="location-track" role="img" aria-label="${escapeHtml(item.name)}: ${item.percent}%"><div class="location-fill" style="width:${item.percent}%"></div></div><span class="meta">${item.count} cliente(s)</span></div>`).join("")}</div>${locations.length > 5 ? `<button class="btn btn-quiet btn-small list-toggle" type="button" data-focus-key="location-list-toggle" data-action="toggle-location-list">${state.showAllLocations ? "Mostrar menos" : `Mostrar todos (${locations.length})`}</button>` : ""}`
-                            : `<p class="muted">Ainda não há localização disponível nos cadastros.</p>`}
-                    </section>
-                </aside>
+                <section class="card stack" aria-labelledby="origin-heading">
+                    <div><p class="eyebrow">Perfil dos clientes</p><h2 id="origin-heading">De onde vêm</h2></div>
+                    ${originMarkup(users, periodStamps)}
+                </section>
             </div>
-        </div>`;
+            <div class="grid grid-2 insight-row">
+                <section class="card stack" aria-labelledby="loyalty-heading">
+                    <div><p class="eyebrow">Fidelidade em ação</p><h2 id="loyalty-heading">Quem está perto do prêmio</h2></div>
+                    ${loyaltyActionMarkup(users, dashboard.stampEvents || [])}
+                </section>
+                <section class="card stack" aria-labelledby="locations-heading">
+                    <div><p class="eyebrow">Perfil dos clientes</p><h2 id="locations-heading">Principais bairros e cidades</h2></div>
+                    ${locations.length
+                        ? `<div class="location-list">${visibleLocations.map((item) => `<div class="location-row"><div class="location-label"><span>${escapeHtml(item.name)}</span><strong>${item.percent}%</strong></div><div class="location-track" role="img" aria-label="${escapeHtml(item.name)}: ${item.percent}%"><div class="location-fill" style="width:${item.percent}%"></div></div><span class="meta">${item.count} cliente(s)</span></div>`).join("")}</div>${locations.length > 5 ? `<button class="btn btn-quiet btn-small list-toggle" type="button" data-focus-key="location-list-toggle" data-action="toggle-location-list">${state.showAllLocations ? "Mostrar menos" : `Mostrar todos (${locations.length})`}</button>` : ""}`
+                        : `<p class="muted">Ainda não há localização disponível nos cadastros.</p>`}
+                </section>
+            </div>
+            <section class="card dashboard-rating-card insight-row" aria-labelledby="rating-notes-heading">
+                <div class="dashboard-rating-heading"><div><p class="eyebrow">Experiência do cliente</p><h2 id="rating-notes-heading">Notas das avaliações</h2></div><span class="badge">${plural(periodFeedbacks.length, "avaliação", "avaliações")} no período</span></div>
+                ${ratingDistributionMarkup(periodFeedbacks)}
+                <div class="insight-themes"><h3 id="themes-heading" class="insight-subtitle">Temas nos comentários</h3>${commentThemesMarkup(periodFeedbacks)}</div>
+            </section>
+            <section class="card stack insight-row" aria-labelledby="feedback-heading">
+                <div class="filter-row"><div><p class="eyebrow">A voz dos clientes</p><h2 id="feedback-heading">Feedbacks recebidos</h2></div><span class="badge">${matchingFeedbacks.length} ${state.selectedRatingFilter === "Todas" ? "no período" : "correspondentes"}</span></div>
+                <div class="field feedback-search-field"><label for="feedback-search">Pesquisar nos comentários</label><input id="feedback-search" class="input" type="search" data-focus-key="feedback-search" data-feedback-search value="${escapeHtml(state.feedbackSearch)}" placeholder="Digite uma palavra ou trecho do comentário" autocomplete="off"></div>
+                <div class="rating-filters" aria-label="Filtrar por nota">
+                    ${["Todas", 5, 4, 3, 2, 1].map((rating) => `<button class="pill" type="button" data-rating-filter="${rating}" aria-pressed="${String(state.selectedRatingFilter) === String(rating)}">${rating === "Todas" ? "Todas" : `${rating} estrela(s)`}</button>`).join("")}
+                </div>
+                ${recent.length
+                    ? `<div class="feedback-list">${recent.map((item) => feedbackCard(item, users)).join("")}</div>`
+                    : `<div class="empty-state"><strong>${state.feedbackSearch ? "Nenhum comentário encontrado." : "Nenhum feedback registrado neste período."}</strong><span>${state.feedbackSearch ? "Tente outra palavra ou limpe a busca." : "As avaliações enviadas aparecerão aqui."}</span></div>`}
+                ${matchingFeedbacks.length > 3 ? `<button class="btn btn-quiet btn-small list-toggle" type="button" data-focus-key="feedback-list-toggle" data-action="toggle-feedback-list">${state.showAllFeedback ? "Mostrar menos" : `Mostrar todos (${matchingFeedbacks.length})`}</button>` : ""}
+            </section>`;
+    }
+
+    const WEEKDAY_ORDER = [[1, "Seg"], [2, "Ter"], [3, "Qua"], [4, "Qui"], [5, "Sex"], [6, "Sáb"], [0, "Dom"]];
+    const TIME_BANDS = [
+        { label: "Até 12h", test: (hour) => hour < 12 },
+        { label: "Almoço · 12h–14h", test: (hour) => hour >= 12 && hour < 14 },
+        { label: "Tarde · 14h–17h", test: (hour) => hour >= 14 && hour < 17 },
+        { label: "Fim de tarde · 17h+", test: (hour) => hour >= 17 }
+    ];
+
+    function insightBar(label, count, max, valueText, { peak = false, tag = "" } = {}) {
+        const width = max ? Math.round((count / max) * 100) : 0;
+        return `<div class="insight-bar-row${peak ? " is-peak" : ""}"><span class="insight-bar-label">${escapeHtml(label)}${tag ? ` <span class="insight-tag">${escapeHtml(tag)}</span>` : ""}</span><div class="insight-bar-track" role="img" aria-label="${escapeHtml(label)}: ${escapeHtml(valueText)}"><span class="insight-bar-fill" style="width:${width}%"></span></div><span class="insight-bar-value">${escapeHtml(valueText)}</span></div>`;
+    }
+
+    function storeFlowMarkup(stamps) {
+        const valid = stamps.map((item) => ({ date: new Date(item.dataHora), value: Number(item.valorCompra) || 0 })).filter((item) => !Number.isNaN(item.date.getTime()));
+        if (!valid.length) {
+            return `<div class="rating-empty" role="status"><span class="rating-empty-icon" aria-hidden="true">☆</span><strong>O movimento aparecerá aqui</strong><span>Ainda não há compras com selo neste período.</span></div>`;
+        }
+        const total = valid.length;
+        const byDay = WEEKDAY_ORDER.map(([day, label]) => ({ label, day, count: valid.filter((item) => item.date.getDay() === day).length }));
+        const byBand = TIME_BANDS.map((band) => ({ label: band.label, count: valid.filter((item) => band.test(item.date.getHours())).length }));
+        const maxDay = Math.max(...byDay.map((item) => item.count));
+        const maxBand = Math.max(...byBand.map((item) => item.count));
+        const peakDay = byDay.find((item) => item.count === maxDay);
+        const peakBand = byBand.find((item) => item.count === maxBand);
+        const weekend = byDay.filter((item) => item.day === 6 || item.day === 0).reduce((sum, item) => sum + item.count, 0);
+        const pct = (n) => `${Math.round((n / total) * 100)}%`;
+        const dayNames = { Seg: "segunda", Ter: "terça", Qua: "quarta", Qui: "quinta", Sex: "sexta", "Sáb": "sábado", Dom: "domingo" };
+        const [bandName, bandRange] = peakBand.label.split(" · ");
+        const bandText = bandRange ? `${bandName.toLowerCase()} (${bandRange})` : bandName.toLowerCase();
+        const dayText = dayNames[peakDay.label];
+        return `<p class="insight-lead">O dia mais forte é <strong>${escapeHtml(dayText)}</strong> (${pct(peakDay.count)} dos selos), o fim de semana concentra <strong>${pct(weekend)}</strong> e o horário de pico é <strong>${escapeHtml(bandText)}</strong>.</p>
+            <div class="insight-columns">
+                <div><h3 class="insight-subtitle">Por dia da semana</h3><div class="insight-bars">${byDay.map((item) => insightBar(item.label, item.count, maxDay, `${item.count} · ${pct(item.count)}`, { peak: item.count === maxDay && maxDay > 0, tag: item.day === 6 || item.day === 0 ? "feira" : "" })).join("")}</div></div>
+                <div><h3 class="insight-subtitle">Por horário</h3><div class="insight-bars">${byBand.map((item) => insightBar(item.label, item.count, maxBand, `${item.count} · ${pct(item.count)}`, { peak: item.count === maxBand && maxBand > 0 })).join("")}</div></div>
+            </div>
+            <p class="insight-footnote">Sábado e domingo coincidem com a Feira da Liberdade (aprox. 9h–17h, Praça da Liberdade). Funcionamento de referência da loja: ter–sáb 11h–19h, dom 11h–18h — confirme com a equipe.</p>`;
+    }
+
+    function originMarkup(users, periodStamps) {
+        if (!users.length) return `<p class="muted">Ainda não há clientes cadastrados.</p>`;
+        const groups = [
+            ["sp-center", "Liberdade / Centro"],
+            ["sp-other", "Outros bairros de SP"],
+            ["other-cities", "Outras cidades (turistas)"]
+        ];
+        const groupByUser = new Map(users.map((user) => [Number(user.idUsuario), clientLocationGroup(user)]));
+        const revenueByGroup = new Map(groups.map(([key]) => [key, 0]));
+        periodStamps.forEach((item) => {
+            const key = groupByUser.get(Number(item.idUsuario));
+            if (key) revenueByGroup.set(key, revenueByGroup.get(key) + (Number(item.valorCompra) || 0));
+        });
+        const totalRevenue = [...revenueByGroup.values()].reduce((sum, value) => sum + value, 0);
+        const rows = groups.map(([key, label]) => {
+            const customers = users.filter((user) => clientLocationGroup(user) === key).length;
+            const share = totalRevenue ? (revenueByGroup.get(key) / totalRevenue) * 100 : (customers / users.length) * 100;
+            return { label, customers, share, revenue: revenueByGroup.get(key) };
+        });
+        const maxShare = Math.max(...rows.map((row) => row.share));
+        const basis = totalRevenue ? "da receita no período" : "dos clientes";
+        return `<div class="insight-bars is-stacked">${rows.map((row) => insightBar(`${row.label} · ${row.customers} ${row.customers === 1 ? "cliente" : "clientes"}`, row.share, maxShare, totalRevenue ? `${Math.round(row.share)}% · ${formatCurrency(row.revenue)}` : `${Math.round(row.share)}%`, { peak: row.share === maxShare && maxShare > 0 })).join("")}</div>
+            <p class="insight-footnote">Participação ${basis}. “Outras cidades” indica visitantes de fora de São Paulo, como turistas na Liberdade.</p>`;
+    }
+
+    function loyaltyActionMarkup(users, allStamps) {
+        const lastVisit = new Map();
+        allStamps.forEach((item) => {
+            const time = new Date(item.dataHora).getTime();
+            if (!Number.isNaN(time) && time > (lastVisit.get(Number(item.idUsuario)) || 0)) lastVisit.set(Number(item.idUsuario), time);
+        });
+        const now = Date.now();
+        const stamps = (user) => Math.max(0, Number(user.selos) || 0);
+        const ready = users.filter((user) => stamps(user) >= STAMPS_FOR_REWARD);
+        const near = users.filter((user) => stamps(user) >= STAMPS_FOR_REWARD - 3 && stamps(user) < STAMPS_FOR_REWARD);
+        const atRisk = users.filter((user) => stamps(user) > 0 && stamps(user) < STAMPS_FOR_REWARD && now - (lastVisit.get(Number(user.idUsuario)) || 0) > 30 * 24 * 60 * 60 * 1000);
+        const tile = (value, label, hint) => `<div class="insight-tile"><strong>${value}</strong><span>${escapeHtml(label)}</span><small>${escapeHtml(hint)}</small></div>`;
+        const callList = [...ready, ...near].sort((a, b) => stamps(b) - stamps(a)).slice(0, 4);
+        return `<div class="insight-tiles">
+                ${tile(ready.length, "Prontos para resgatar", "12 selos completos")}
+                ${tile(near.length, "A 1–3 selos do prêmio", "Bom momento para convidar")}
+                ${tile(atRisk.length, "Sem visita há 30+ dias", "Com selos parados")}
+            </div>
+            ${callList.length
+                ? `<h3 class="insight-subtitle">Quem convidar para voltar</h3><ul class="insight-list">${callList.map((user) => `<li><span>${escapeHtml(user.nome || "Cliente")}</span><strong>${Math.min(stamps(user), STAMPS_FOR_REWARD)}/${STAMPS_FOR_REWARD} selos</strong></li>`).join("")}</ul>`
+                : `<p class="muted">Nenhum cliente perto do prêmio no momento.</p>`}`;
+    }
+
+    const COMMENT_THEMES = [
+        ["Fila e espera", /fila|espera|demor/],
+        ["Atendimento", /atendimento|atendente|gentil|simpati|educad/],
+        ["Taiyaki e crepes", /taiyaki|crepe|parfait|recheio|sabor|delicios|gostos/],
+        ["Café e bebidas", /cafe|matcha|bebida|frappe|drink|chai/],
+        ["Opções veganas", /vegan|vegetar/],
+        ["Ambiente", /ambiente|acolhedor|lugar|decora|liberdade/]
+    ];
+
+    function commentThemesMarkup(feedbacks) {
+        const rows = COMMENT_THEMES.map(([label, pattern]) => {
+            const matches = feedbacks.filter((item) => pattern.test(normalizeText(item.comentario || "")));
+            const ratings = matches.map((item) => Number(item.nota)).filter((rating) => rating >= 1 && rating <= 5);
+            return { label, count: matches.length, average: ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : 0 };
+        }).filter((row) => row.count > 0).sort((a, b) => b.count - a.count);
+        if (!rows.length) return `<p class="muted">Sem comentários no período para identificar temas.</p>`;
+        const max = rows[0].count;
+        return `<div class="insight-bars">${rows.map((row) => {
+            const attention = row.average < 4;
+            return insightBar(row.label, row.count, max, `${row.count} · ${row.average.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}★`, { tag: attention ? "atenção" : "" });
+        }).join("")}</div><p class="insight-footnote">Menções por palavra-chave e nota média de quem comentou. “Atenção” indica média abaixo de 4★.</p>`;
     }
 
     function clientProfiles(users) {
@@ -1179,22 +1317,47 @@
         return ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : 0;
     }
 
-    function metricTrend(current, previous, periodDays, isAverage = false) {
+    function metricTrend(current, previous, periodDays, isAverage = false, hasPrevious = true, unit = "count") {
         if (!periodDays) {
             return { icon: "—", text: "Sem comparação no período total", className: "is-neutral", label: "Sem comparação no período total" };
         }
-        const difference = current - previous;
+        if (!hasPrevious) {
+            return { icon: "—", text: "Sem dados no período anterior", className: "is-neutral", label: "Sem dados no período anterior para comparar" };
+        }
+        let difference = current - previous;
+        if (unit === "pp") difference = Math.round(difference);
+        if (unit === "currency") difference = Math.round(difference * 100) / 100;
         if (difference === 0) {
             return { icon: "→", text: "Sem variação vs. período anterior", className: "is-neutral", label: "Sem variação em relação ao período anterior" };
         }
         const improved = difference > 0;
         const icon = improved ? "↑" : "↓";
         const className = improved ? "is-positive" : "is-negative";
-        const delta = isAverage
-            ? `${difference > 0 ? "+" : ""}${difference.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ponto(s)`
-            : `${difference > 0 ? "+" : ""}${difference.toLocaleString("pt-BR")} vs. período anterior`;
+        const sign = improved ? "+" : "−";
+        let delta;
+        if (unit === "currency") delta = `${sign}${formatCurrency(Math.abs(difference))} vs. período anterior`;
+        else if (unit === "pp") delta = `${sign}${Math.abs(difference)} p.p. vs. período anterior`;
+        else if (isAverage) delta = `${difference > 0 ? "+" : ""}${difference.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ponto(s)`;
+        else delta = `${difference > 0 ? "+" : ""}${difference.toLocaleString("pt-BR")} vs. período anterior`;
         const label = `${improved ? "Melhorou" : "Piorou"}: ${delta}`;
         return { icon, text: delta, className, label };
+    }
+
+    function sumPurchases(stamps) {
+        return stamps.reduce((total, item) => total + (Number(item.valorCompra) || 0), 0);
+    }
+
+    function returningCustomers(stamps) {
+        const perCustomer = new Map();
+        stamps.forEach((item) => perCustomer.set(item.idUsuario, (perCustomer.get(item.idUsuario) || 0) + 1));
+        const buyers = perCustomer.size;
+        const back = [...perCustomer.values()].filter((count) => count >= 2).length;
+        return { buyers, back, rate: buyers ? (back / buyers) * 100 : 0 };
+    }
+
+    function satisfaction(feedbacks) {
+        const ratings = feedbacks.map((item) => Number(item.nota)).filter((rating) => Number.isFinite(rating) && rating >= 1 && rating <= 5);
+        return { total: ratings.length, rate: ratings.length ? (ratings.filter((rating) => rating >= 4).length / ratings.length) * 100 : 0 };
     }
 
     function generateDashboardReport() {
@@ -1223,6 +1386,10 @@
         const periodLabel = days ? `Últimos ${days} dias` : "Todos os períodos";
         const rows = [
             ["Relatório Hachi Conecta", "Período", periodLabel, ""],
+            ["Indicadores", "Vendas com fidelidade", formatCurrency(sumPurchases(periodStamps)), metricTrend(sumPurchases(periodStamps), sumPurchases(previousStamps), days, false, previousStamps.length > 0, "currency").label],
+            ["Indicadores", "Ticket médio", periodStamps.length ? formatCurrency(sumPurchases(periodStamps) / periodStamps.length) : "—", ""],
+            ["Indicadores", "Clientes que voltaram", `${Math.round(returningCustomers(periodStamps).rate)}%`, metricTrend(returningCustomers(periodStamps).rate, returningCustomers(previousStamps).rate, days, false, returningCustomers(periodStamps).buyers > 0 && returningCustomers(previousStamps).buyers > 0, "pp").label],
+            ["Indicadores", "Clientes satisfeitos (4–5★)", `${Math.round(satisfaction(periodFeedbacks).rate)}%`, metricTrend(satisfaction(periodFeedbacks).rate, satisfaction(previousFeedbacks).rate, days, false, satisfaction(periodFeedbacks).total > 0 && satisfaction(previousFeedbacks).total > 0, "pp").label],
             ["Indicadores", "Avaliação média", average.toFixed(1), metricTrend(average, previousAverage, days, true).label],
             ["Indicadores", "Clientes novos", periodCustomers.length, metricTrend(periodCustomers.length, previousCustomers.length, days).label],
             ["Indicadores", "Selos emitidos", periodStamps.length, metricTrend(periodStamps.length, previousStamps.length, days).label],
@@ -1275,7 +1442,7 @@
         }
 
         const average = ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length;
-        const averageText = average.toFixed(1);
+        const averageText = average.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
         const stars = Array.from({ length: 5 }, (_, index) => {
             const star = index + 1;
             const partial = average > index && average < star;
@@ -1672,7 +1839,7 @@
                 intro: state.adminTab === "clients" ? "Filtre a base e abra os detalhes dos clientes para explorar o segmento." : "Acompanhe o período, a experiência dos clientes e os resultados do programa.",
                 steps: state.adminTab === "clients"
                     ? ["Combine busca, fidelidade, região, avaliação e faixa etária.", "Ver detalhes abre o cadastro, o histórico e recomendações individuais.", "Limpar filtros volta a exibir toda a base."]
-                    : ["Escolha 7, 30, 90 dias ou Todos para atualizar os indicadores.", "As setas comparam KPIs com o período anterior de mesma duração.", "Pesquise palavras nos comentários e filtre as notas por estrelas.", "Mostrar todos expande feedbacks e regiões; Gerar relatório baixa um CSV."]
+                    : ["Escolha 7, 30, 90 dias ou Todos para atualizar os indicadores.", "As setas comparam vendas, ticket, retorno e satisfação com o período anterior de mesma duração.", "Veja os dias e horários de maior movimento, de onde vêm os clientes e quem está perto do prêmio.", "Pesquise palavras nos comentários; Gerar relatório baixa um CSV."]
             },
             attendant: {
                 title: "Novo registro",
