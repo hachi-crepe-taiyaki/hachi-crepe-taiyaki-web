@@ -13,6 +13,11 @@ export async function cadastrarUsuario(dadosUsuario) {
     return resposta.data;
 }
 
+export async function autenticarUsuario(credenciais) {
+    const resposta = await api.post("/usuarios/login", credenciais);
+    return resposta.data;
+}
+
 export function obterMensagemErro(erro) {
     const dados = erro.response?.data;
 
@@ -35,9 +40,13 @@ export function obterMensagemErro(erro) {
             .join(" ");
     }
 
+    if (erro.response?.status === 401) {
+        return "E-mail ou senha incorretos.";
+    }
+
     if (erro.response?.status === 409) {
         return "Este e-mail já está cadastrado. Entre na sua conta.";
     }
 
-    return "Não foi possível criar sua conta agora. Verifique sua conexão e tente novamente.";
+    return "Não foi possível concluir a solicitação. Verifique sua conexão e tente novamente.";
 }
