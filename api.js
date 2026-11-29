@@ -33,6 +33,10 @@ export function obterMensagemErro(erro) {
         return dados.message;
     }
 
+    if (dados?.detail) {
+        return dados.detail;
+    }
+
     if (Array.isArray(dados?.errors) && dados.errors.length > 0) {
         return dados.errors
             .map((item) => item.defaultMessage || item.message)
@@ -45,7 +49,7 @@ export function obterMensagemErro(erro) {
     }
 
     if (erro.response?.status === 409) {
-        return "Este e-mail já está cadastrado. Entre na sua conta.";
+        return "Este e-mail ou telefone já está cadastrado.";
     }
 
     return "Não foi possível concluir a solicitação. Verifique sua conexão e tente novamente.";
