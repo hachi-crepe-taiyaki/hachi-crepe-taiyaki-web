@@ -1,10 +1,12 @@
+import { cadastrarUsuario, obterMensagemErro } from "./api.js";
+
 (() => {
     "use strict";
 
     /*
-     * Integração com a API desativada para execução local.
-     * Endpoints para reativação futura:
-     * POST /usuarios, POST /usuarios/login, GET /usuarios,
+     * Integração ativa com a API: POST /usuarios (cadastro).
+     * Os demais fluxos ainda utilizam os dados locais de demonstração:
+     * POST /usuarios/login, GET /usuarios,
      * GET /produtos, GET /categorias, GET /feedbacks,
      * POST /usuarios/{id}/selos, POST /usuarios/{id}/resgatarItem,
      * POST /usuarios/feedback, PUT/DELETE /usuarios/{id},
@@ -1834,32 +1836,20 @@
             telefone: phone,
             dtNasc: state.registerDraft.birthDate,
             cidade: city,
-            regiao: region,
-            cep: postalCode
+            regiao: region
         };
         saveRegisterDraft({ ...state.registerDraft, phone, email, postalCode, city, region });
         setBusy(submitButton, true);
         try {
-            const database = getDemoDatabase();
-            if (database.users.some((user) => user.email.toLowerCase() === email)) {
-                throw new Error("Este e-mail já está cadastrado. Entre na sua conta.");
-            }
-            const user = {
-                idUsuario: Date.now(),
-                ...payload,
-                funcao: 0,
-                statusUsuario: 1,
-                selos: 0,
-                criadoEm: new Date().toISOString()
-            };
-            database.users.push(user);
-            saveDemoDatabase(database);
-            saveSessionUser(user);
+            await cadastrarUsuario(payload);
             clearRegisterDraft();
-            showToast("Conta criada. Que bom ter você por aqui!", "success");
-            navigateRoute(routeForUser());
+            state.alert = {
+                type: "success",
+                message: "Sua conta foi criada com sucesso! Entre com seu e-mail e senha para acessar o Hachi Conecta."
+            };
+            go("login", { preserveAlert: true });
         } catch (error) {
-            showFormError(form, error.message);
+            showFormError(form, obterMensagemErro(error));
         } finally {
             setBusy(submitButton, false);
         }
