@@ -1,4 +1,4 @@
-import { cadastrarUsuario, obterMensagemErro } from "./api.js";
+import { autenticarUsuario, cadastrarUsuario, obterMensagemErro } from "./api.js";
 
 (() => {
     "use strict";
@@ -1863,21 +1863,25 @@ import { cadastrarUsuario, obterMensagemErro } from "./api.js";
             showFormError(form, "Informe um e-mail válido e sua senha.");
             return;
         }
-        const user = getDemoDatabase().users.find((entry) =>
-            entry.email.toLowerCase() === email &&
-            entry.senha === password &&
-            Number(entry.statusUsuario) === 1
-        );
-        if (!user) {
-            showFormError(form, "E-mail ou senha incorretos. Cadastre uma conta neste navegador ou use um acesso de demonstração.");
-            return;
+
+        setBusy(submitButton, true);
+        try {
+            const usuario = await autenticarUsuario({ email, senha: password });
+            if (!usuario || usuario.idUsuario == null || usuario.funcao == null) {
+                throw new Error("A API não retornou os dados necessários para iniciar sua sessão.");
+            }
+
+            saveSessionUser(usuario);
+            state.dashboardLoaded = false;
+            state.productsLoaded = false;
+            state.attendantCode = null;
+            showToast("Login realizado com sucesso!", "success");
+            navigateRoute(routeForUser());
+        } catch (error) {
+            showFormError(form, obterMensagemErro(error));
+        } finally {
+            setBusy(submitButton, false);
         }
-        saveSessionUser(user);
-        state.dashboardLoaded = false;
-        state.productsLoaded = false;
-        state.attendantCode = null;
-        showToast("Acesso local iniciado neste navegador.", "success");
-        navigateRoute(routeForUser());
     }
 
     function loginDemo(role) {
