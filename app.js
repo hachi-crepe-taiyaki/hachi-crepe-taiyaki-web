@@ -956,13 +956,10 @@
     }
 
     function dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, metrics }) {
-        const locations = regionSummary(users).slice(0, 5);
         const ticketRange = chartPeriodRange(state.ticketChartPeriod, state.ticketChartStart, state.ticketChartEnd);
         const ticketStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", ticketRange);
         const visitRange = chartPeriodRange(state.visitChartPeriod);
         const visitStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", visitRange);
-        const matchingFeedbacks = filteredFeedbacks(dashboard.feedbacks);
-        const recent = state.showAllFeedback ? matchingFeedbacks : matchingFeedbacks.slice(0, 3);
         return `<div class="alert alert-warning"><p>Os dados são salvos neste navegador; perfis e interações iniciais são exemplos fictícios.</p></div>
             ${state.dashboardLoading ? `<div class="grid grid-4">${Array.from({ length: 4 }, () => `<div class="card stack"><div class="skeleton" style="width:45%"></div><div class="skeleton" style="height:34px"></div><div class="skeleton"></div></div>`).join("")}</div>` : ""}
             ${state.dashboardError ? `<div class="alert alert-error" role="alert"><p>${escapeHtml(state.dashboardError)} <button class="btn btn-quiet btn-small" type="button" data-action="refresh-dashboard">Tentar novamente</button></p></div>` : ""}
@@ -1006,28 +1003,6 @@
                 <div class="dashboard-rating-heading"><div><p class="eyebrow">Experiência do cliente</p><h2 id="rating-notes-heading">Notas das avaliações</h2></div><span class="badge">${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} no período</span></div>
                 ${ratingDistributionMarkup(periodFeedbacks)}
             </section>
-            <div class="dashboard-content">
-                <section class="card stack" aria-labelledby="feedback-heading">
-                    <div class="filter-row"><div><p class="eyebrow">A voz dos clientes</p><h2 id="feedback-heading">Feedbacks recebidos</h2></div><span class="badge">${matchingFeedbacks.length} ${state.selectedRatingFilter === "Todas" ? "no período" : "correspondentes"}</span></div>
-                    <div class="field feedback-search-field"><label for="feedback-search">Pesquisar nos comentários</label><input id="feedback-search" class="input" type="search" data-focus-key="feedback-search" data-feedback-search value="${escapeHtml(state.feedbackSearch)}" placeholder="Digite uma palavra ou trecho do comentário" autocomplete="off"></div>
-                    <div class="rating-filters" aria-label="Filtrar por nota">
-                        ${["Todas", 5, 4, 3, 2, 1].map((rating) => `<button class="pill" type="button" data-rating-filter="${rating}" aria-pressed="${String(state.selectedRatingFilter) === String(rating)}">${rating === "Todas" ? "Todas" : `${rating} estrela(s)`}</button>`).join("")}
-                    </div>
-                    ${recent.length
-                        ? `<div class="feedback-list">${recent.map((item) => feedbackCard(item, users)).join("")}</div>`
-                        : `<div class="empty-state"><strong>${state.feedbackSearch ? "Nenhum comentário encontrado." : "Nenhum feedback registrado neste período."}</strong><span>${state.feedbackSearch ? "Tente outra palavra ou limpe a busca." : "As avaliações enviadas aparecerão aqui."}</span></div>`}
-                    ${matchingFeedbacks.length > 3 ? `<button class="btn btn-quiet btn-small list-toggle" type="button" data-focus-key="feedback-list-toggle" data-action="toggle-feedback-list">${state.showAllFeedback ? "Mostrar menos" : `Mostrar todos (${matchingFeedbacks.length})`}</button>` : ""}
-                </section>
-                <aside class="stack">
-                    <section class="card">
-                        <p class="eyebrow">Perfil dos clientes</p>
-                        <h2>Origem dos Clientes</h2>
-                        ${locations.length
-                            ? `<div class="location-list">${locations.map((item) => `<div class="location-row"><div class="location-label"><span>${escapeHtml(item.name)}</span><strong>${item.percent}%</strong></div><div class="location-track" role="img" aria-label="${escapeHtml(item.name)}: ${item.percent}%"><div class="location-fill" style="width:${item.percent}%"></div></div><span class="meta">${item.count} cliente(s)</span></div>`).join("")}</div>`
-                            : `<p class="muted">Ainda não há região disponível nos cadastros.</p>`}
-                    </section>
-                </aside>
-            </div>
         </div>`;
     }
 
@@ -1289,21 +1264,21 @@
             return `<div class="dashboard-chart-empty"><strong>Sem vendas no período</strong><span>Selecione outro intervalo para visualizar a evolução.</span></div>`;
         }
         const width = 720;
-        const height = 230;
-        const padding = { top: 22, right: 22, bottom: 46, left: 54 };
+        const height = 250;
+        const padding = { top: 22, right: 22, bottom: 66, left: 54 };
         const maximum = Math.max(10, ...points.map((point) => point.value));
         const x = (index) => padding.left + (points.length === 1 ? (width - padding.left - padding.right) / 2 : index * (width - padding.left - padding.right) / (points.length - 1));
         const y = (value) => padding.top + (height - padding.top - padding.bottom) * (1 - value / maximum);
         const path = points.map((point, index) => `${index ? "L" : "M"} ${x(index).toFixed(1)} ${y(point.value).toFixed(1)}`).join(" ");
-        const labelStep = Math.max(1, Math.ceil(points.length / 6));
         const grid = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
             const gridY = padding.top + ratio * (height - padding.top - padding.bottom);
             const value = maximum * (1 - ratio);
             return `<line x1="${padding.left}" y1="${gridY}" x2="${width - padding.right}" y2="${gridY}" class="chart-grid-line"/><text x="${padding.left - 9}" y="${gridY + 4}" text-anchor="end" class="chart-axis-text">${Math.round(value)}</text>`;
         }).join("");
         const circles = points.map((point, index) => {
-            const showLabel = index % labelStep === 0 || index === points.length - 1;
-            return `<g><circle class="chart-point" cx="${x(index)}" cy="${y(point.value)}" r="4"><title>${formatDate(point.date)}: ${formatCurrency(point.value)}</title></circle>${showLabel ? `<text x="${x(index)}" y="${height - 14}" text-anchor="middle" class="chart-axis-text">${escapeHtml(formatDate(point.date).slice(0, 5))}</text>` : ""}</g>`;
+            const labelX = x(index);
+            const labelY = height - 12;
+            return `<g><circle class="chart-point" cx="${labelX}" cy="${y(point.value)}" r="4"><title>${formatDate(point.date)}: ${formatCurrency(point.value)}</title></circle><text x="${labelX}" y="${labelY}" text-anchor="end" transform="rotate(-42 ${labelX} ${labelY})" class="chart-axis-text chart-date-label">${escapeHtml(formatDate(point.date).slice(0, 5))}</text></g>`;
         }).join("");
         return `<div class="dashboard-line-chart" role="img" aria-label="Evolução do ticket médio ao longo do tempo"><svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">${grid}<path class="chart-line" d="${path}"/>${circles}</svg></div>`;
     }
