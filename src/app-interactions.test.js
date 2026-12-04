@@ -177,14 +177,33 @@ describe("local interface interactions", () => {
             "Últimos 30 dias",
             "Personalizado"
         ]);
+        const firstKpiValue = document.querySelector(".kpi-card:first-child .kpi-value").textContent;
+        const ticketPeriod = document.querySelector('[data-chart-period="ticket"]');
+        const visitPeriod = document.querySelector('[data-chart-period="visits"]');
+        expect(ticketPeriod.value).toBe("7");
+        expect(visitPeriod.value).toBe("7");
+        expect(document.querySelector(".dashboard-line-chart .chart-line")).not.toBeNull();
+        expect(document.querySelectorAll(".dashboard-heatmap .heatmap-cell")).toHaveLength(28);
+        expect(document.querySelectorAll(".location-list .location-row").length).toBeLessThanOrEqual(5);
+
+        ticketPeriod.value = "30";
+        ticketPeriod.dispatchEvent(new Event("change", { bubbles: true }));
+        expect(document.querySelector('[data-chart-period="ticket"]').value).toBe("30");
+        expect(document.querySelector('[data-chart-period="visits"]').value).toBe("7");
+        expect(document.querySelector(".kpi-card:first-child .kpi-value").textContent).toBe(firstKpiValue);
+
+        const updatedVisitPeriod = document.querySelector('[data-chart-period="visits"]');
+        updatedVisitPeriod.value = "30";
+        updatedVisitPeriod.dispatchEvent(new Event("change", { bubbles: true }));
+        expect(document.querySelector('[data-chart-period="ticket"]').value).toBe("30");
+        expect(document.querySelector('[data-chart-period="visits"]').value).toBe("30");
+        expect(document.querySelector(".kpi-card:first-child .kpi-value").textContent).toBe(firstKpiValue);
         expect(document.querySelectorAll(".feedback-item")).toHaveLength(3);
         expect(document.querySelector(".location-list").querySelectorAll(".location-row")).toHaveLength(5);
 
         document.querySelector('[data-action="toggle-feedback-list"]').click();
         expect(document.querySelectorAll(".feedback-item").length).toBeGreaterThan(3);
         expect(document.querySelector(".location-list").querySelectorAll(".location-row")).toHaveLength(5);
-        document.querySelector('[data-action="toggle-location-list"]').click();
-        expect(document.querySelector(".location-list").querySelectorAll(".location-row").length).toBeGreaterThan(5);
         expect(document.querySelectorAll(".feedback-item").length).toBeGreaterThan(3);
 
         const feedbackSearch = document.querySelector("[data-feedback-search]");

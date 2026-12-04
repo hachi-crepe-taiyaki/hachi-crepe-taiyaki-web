@@ -36,6 +36,10 @@
         selectedPeriod: "7",
         selectedPeriodStart: "",
         selectedPeriodEnd: "",
+        ticketChartPeriod: "7",
+        ticketChartStart: "",
+        ticketChartEnd: "",
+        visitChartPeriod: "7",
         selectedRatingFilter: "Todas",
         feedbackSearch: "",
         showAllFeedback: false,
@@ -952,8 +956,11 @@
     }
 
     function dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, metrics }) {
-        const locations = locationSummary(users);
-        const visibleLocations = state.showAllLocations ? locations : locations.slice(0, 5);
+        const locations = regionSummary(users).slice(0, 5);
+        const ticketRange = chartPeriodRange(state.ticketChartPeriod, state.ticketChartStart, state.ticketChartEnd);
+        const ticketStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", ticketRange);
+        const visitRange = chartPeriodRange(state.visitChartPeriod);
+        const visitStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", visitRange);
         const matchingFeedbacks = filteredFeedbacks(dashboard.feedbacks);
         const recent = state.showAllFeedback ? matchingFeedbacks : matchingFeedbacks.slice(0, 3);
         return `<div class="alert alert-warning"><p>Os dados são salvos neste navegador; perfis e interações iniciais são exemplos fictícios.</p></div>
@@ -973,6 +980,28 @@
             <section class="grid grid-4" aria-label="Indicadores">
                 ${metrics.map((metric) => `<article class="card kpi-card"><p class="kpi-label">${escapeHtml(metric.label)}</p><p class="kpi-value">${escapeHtml(metric.value)}</p><p class="kpi-note">${escapeHtml(metric.note)}</p><div class="kpi-trend ${metric.trend.className}" aria-label="${escapeHtml(metric.trend.label)}"><span aria-hidden="true">${metric.trend.icon}</span><span>${escapeHtml(metric.trend.text)}</span></div></article>`).join("")}
             </section>
+            <div class="dashboard-chart-grid">
+                <section class="card dashboard-chart-card" aria-labelledby="ticket-chart-heading">
+                    <div class="dashboard-chart-heading"><div><p class="eyebrow">Tendência de consumo</p><h2 id="ticket-chart-heading">Evolução do Ticket Médio</h2></div>
+                        <div class="field dashboard-chart-filter"><label for="ticket-chart-period">Período</label><select id="ticket-chart-period" class="input" data-chart-period="ticket">
+                            ${[["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["custom", "Personalizado"]].map(([value, label]) => `<option value="${value}" ${state.ticketChartPeriod === value ? "selected" : ""}>${label}</option>`).join("")}
+                        </select></div>
+                    </div>
+                    ${state.ticketChartPeriod === "custom" ? `<div class="inline-actions dashboard-chart-dates">
+                        <div class="field"><label for="ticket-chart-start">Data inicial</label><input id="ticket-chart-start" class="input" type="date" data-chart-date="start" value="${escapeHtml(state.ticketChartStart)}"></div>
+                        <div class="field"><label for="ticket-chart-end">Data final</label><input id="ticket-chart-end" class="input" type="date" data-chart-date="end" value="${escapeHtml(state.ticketChartEnd)}"></div>
+                    </div>` : ""}
+                    ${ticketAverageChartMarkup(ticketStamps)}
+                </section>
+                <section class="card dashboard-chart-card" aria-labelledby="visit-chart-heading">
+                    <div class="dashboard-chart-heading"><div><p class="eyebrow">Movimento por horário</p><h2 id="visit-chart-heading">Horários de Visitas</h2></div>
+                        <div class="field dashboard-chart-filter"><label for="visit-chart-period">Período</label><select id="visit-chart-period" class="input" data-chart-period="visits">
+                            ${[["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["90", "Últimos 90 dias"]].map(([value, label]) => `<option value="${value}" ${state.visitChartPeriod === value ? "selected" : ""}>${label}</option>`).join("")}
+                        </select></div>
+                    </div>
+                    ${visitHeatmapMarkup(visitStamps)}
+                </section>
+            </div>
             <section class="card dashboard-rating-card" aria-labelledby="rating-notes-heading">
                 <div class="dashboard-rating-heading"><div><p class="eyebrow">Experiência do cliente</p><h2 id="rating-notes-heading">Notas das avaliações</h2></div><span class="badge">${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} no período</span></div>
                 ${ratingDistributionMarkup(periodFeedbacks)}
@@ -992,10 +1021,10 @@
                 <aside class="stack">
                     <section class="card">
                         <p class="eyebrow">Perfil dos clientes</p>
-                        <h2>Distribuição por cidade e região</h2>
+                        <h2>Origem dos Clientes</h2>
                         ${locations.length
-                            ? `<div class="location-list">${visibleLocations.map((item) => `<div class="location-row"><div class="location-label"><span>${escapeHtml(item.name)}</span><strong>${item.percent}%</strong></div><div class="location-track" role="img" aria-label="${escapeHtml(item.name)}: ${item.percent}%"><div class="location-fill" style="width:${item.percent}%"></div></div><span class="meta">${item.count} cliente(s)</span></div>`).join("")}</div>${locations.length > 5 ? `<button class="btn btn-quiet btn-small list-toggle" type="button" data-focus-key="location-list-toggle" data-action="toggle-location-list">${state.showAllLocations ? "Mostrar menos" : `Mostrar todos (${locations.length})`}</button>` : ""}`
-                            : `<p class="muted">Ainda não há localização disponível nos cadastros.</p>`}
+                            ? `<div class="location-list">${locations.map((item) => `<div class="location-row"><div class="location-label"><span>${escapeHtml(item.name)}</span><strong>${item.percent}%</strong></div><div class="location-track" role="img" aria-label="${escapeHtml(item.name)}: ${item.percent}%"><div class="location-fill" style="width:${item.percent}%"></div></div><span class="meta">${item.count} cliente(s)</span></div>`).join("")}</div>`
+                            : `<p class="muted">Ainda não há região disponível nos cadastros.</p>`}
                     </section>
                 </aside>
             </div>
@@ -1224,6 +1253,86 @@
         });
     }
 
+    function chartPeriodRange(period, startDate = "", endDate = "") {
+        const now = new Date();
+        if (period === "custom" && startDate && endDate) {
+            const start = new Date(`${startDate}T00:00:00`);
+            const end = new Date(`${endDate}T00:00:00`);
+            end.setDate(end.getDate() + 1);
+            if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && start < end) return { start, end };
+        }
+        const days = Math.max(1, Number(period) || 7);
+        const start = new Date(now);
+        start.setDate(start.getDate() - days);
+        return { start, end: now };
+    }
+
+    function ticketAverageChartMarkup(stamps) {
+        const byDate = new Map();
+        stamps.forEach((item) => {
+            const date = new Date(item.dataHora);
+            const value = Number(item.valorCompra);
+            if (Number.isNaN(date.getTime()) || !Number.isFinite(value)) return;
+            const key = formatDateInput(date);
+            const customers = byDate.get(key) || new Map();
+            const customerId = Number(item.idUsuario);
+            customers.set(customerId, (customers.get(customerId) || 0) + value);
+            byDate.set(key, customers);
+        });
+        const points = [...byDate.entries()]
+            .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
+            .map(([date, customers]) => {
+                const values = [...customers.values()];
+                return { date, value: values.reduce((sum, value) => sum + value, 0) / values.length };
+            });
+        if (!points.length) {
+            return `<div class="dashboard-chart-empty"><strong>Sem vendas no período</strong><span>Selecione outro intervalo para visualizar a evolução.</span></div>`;
+        }
+        const width = 720;
+        const height = 230;
+        const padding = { top: 22, right: 22, bottom: 46, left: 54 };
+        const maximum = Math.max(10, ...points.map((point) => point.value));
+        const x = (index) => padding.left + (points.length === 1 ? (width - padding.left - padding.right) / 2 : index * (width - padding.left - padding.right) / (points.length - 1));
+        const y = (value) => padding.top + (height - padding.top - padding.bottom) * (1 - value / maximum);
+        const path = points.map((point, index) => `${index ? "L" : "M"} ${x(index).toFixed(1)} ${y(point.value).toFixed(1)}`).join(" ");
+        const labelStep = Math.max(1, Math.ceil(points.length / 6));
+        const grid = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+            const gridY = padding.top + ratio * (height - padding.top - padding.bottom);
+            const value = maximum * (1 - ratio);
+            return `<line x1="${padding.left}" y1="${gridY}" x2="${width - padding.right}" y2="${gridY}" class="chart-grid-line"/><text x="${padding.left - 9}" y="${gridY + 4}" text-anchor="end" class="chart-axis-text">${Math.round(value)}</text>`;
+        }).join("");
+        const circles = points.map((point, index) => {
+            const showLabel = index % labelStep === 0 || index === points.length - 1;
+            return `<g><circle class="chart-point" cx="${x(index)}" cy="${y(point.value)}" r="4"><title>${formatDate(point.date)}: ${formatCurrency(point.value)}</title></circle>${showLabel ? `<text x="${x(index)}" y="${height - 14}" text-anchor="middle" class="chart-axis-text">${escapeHtml(formatDate(point.date).slice(0, 5))}</text>` : ""}</g>`;
+        }).join("");
+        return `<div class="dashboard-line-chart" role="img" aria-label="Evolução do ticket médio ao longo do tempo"><svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">${grid}<path class="chart-line" d="${path}"/>${circles}</svg></div>`;
+    }
+
+    function visitHeatmapMarkup(stamps) {
+        const days = [
+            ["Seg", 1], ["Ter", 2], ["Qua", 3], ["Qui", 4], ["Sex", 5], ["Sáb", 6], ["Dom", 0]
+        ];
+        const slots = [
+            ["11h–13h", 11, 13], ["13h–15h", 13, 15], ["15h–17h", 15, 17], ["17h–19h", 17, 19]
+        ];
+        const counts = new Map(days.flatMap(([, day]) => slots.map((_, index) => [`${day}-${index}`, 0])));
+        stamps.forEach((item) => {
+            const date = new Date(item.dataHora);
+            if (Number.isNaN(date.getTime())) return;
+            const slotIndex = slots.findIndex(([, start, end]) => date.getHours() >= start && date.getHours() < end);
+            if (slotIndex < 0) return;
+            const key = `${date.getDay()}-${slotIndex}`;
+            counts.set(key, (counts.get(key) || 0) + 1);
+        });
+        const maximum = Math.max(1, ...counts.values());
+        const rows = days.map(([label, day]) => `<span class="heatmap-day">${label}</span>${slots.map(([slotLabel], slotIndex) => {
+            const count = counts.get(`${day}-${slotIndex}`) || 0;
+            const level = count ? Math.max(1, Math.ceil((count / maximum) * 4)) : 0;
+            return `<span class="heatmap-cell heatmap-level-${level}" title="${label}, ${slotLabel}: ${count} visita(s)" aria-label="${label}, ${slotLabel}: ${count} visita(s)"></span>`;
+        }).join("")}`).join("");
+        return `<div class="dashboard-heatmap-wrap"><div class="dashboard-heatmap" role="img" aria-label="Quantidade de visitas por dia e faixa de horário"><span></span>${slots.map(([label]) => `<span class="heatmap-time">${label}</span>`).join("")}${rows}</div><div class="heatmap-legend"><span>Menor</span>${[0, 1, 2, 3, 4].map((level) => `<span class="heatmap-cell heatmap-level-${level}" aria-hidden="true"></span>`).join("")}<span>Maior intensidade</span></div></div>`;
+    }
+
     function totalPurchaseValue(stamps) {
         return stamps.reduce((total, item) => total + Math.max(0, Number(item.valorCompra) || 0), 0);
     }
@@ -1400,6 +1509,18 @@
         return [...counts.entries()]
             .map(([name, count]) => ({ name, count, percent: total ? Math.round((count / total) * 100) : 0 }))
             .sort((a, b) => b.count - a.count);
+    }
+
+    function regionSummary(users) {
+        const counts = new Map();
+        users.forEach((user) => {
+            const region = String(user.regiao || user.cidade || "").trim();
+            if (region) counts.set(region, (counts.get(region) || 0) + 1);
+        });
+        const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
+        return [...counts.entries()]
+            .map(([name, count]) => ({ name, count, percent: total ? Math.round((count / total) * 100) : 0 }))
+            .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "pt-BR"));
     }
 
     function ratingDistributionMarkup(feedbacks) {
@@ -2784,6 +2905,27 @@
             if (filter === "location") state.clientLocationFilter = event.target.value;
             if (filter === "rating") state.clientRatingFilter = event.target.value;
             if (filter === "age") state.clientAgeFilter = event.target.value;
+            render({ preserveFocus: event.target });
+            return;
+        }
+        if (event.target.matches("[data-chart-period]")) {
+            if (event.target.dataset.chartPeriod === "ticket") {
+                state.ticketChartPeriod = event.target.value;
+                if (state.ticketChartPeriod === "custom" && (!state.ticketChartStart || !state.ticketChartEnd)) {
+                    const end = new Date();
+                    const start = new Date(end);
+                    start.setDate(start.getDate() - 6);
+                    state.ticketChartStart = formatDateInput(start);
+                    state.ticketChartEnd = formatDateInput(end);
+                }
+            }
+            if (event.target.dataset.chartPeriod === "visits") state.visitChartPeriod = event.target.value;
+            render();
+            return;
+        }
+        if (event.target.matches("[data-chart-date]")) {
+            if (event.target.dataset.chartDate === "start") state.ticketChartStart = event.target.value;
+            if (event.target.dataset.chartDate === "end") state.ticketChartEnd = event.target.value;
             render({ preserveFocus: event.target });
             return;
         }
