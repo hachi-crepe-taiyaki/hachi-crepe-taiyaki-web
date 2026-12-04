@@ -1183,6 +1183,24 @@ h3 {
     gap: 10px;
 }
 
+.dashboard-custom-period {
+    flex-wrap: wrap;
+}
+
+.dashboard-custom-period .field {
+    gap: 4px;
+}
+
+.dashboard-custom-period label {
+    font-size: 0.72rem;
+}
+
+.dashboard-custom-period .input {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+}
+
 .dashboard-content {
     display: grid;
     grid-template-columns: minmax(0, 1.8fr) minmax(260px, 0.8fr);

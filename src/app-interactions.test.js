@@ -162,8 +162,21 @@ describe("local interface interactions", () => {
         await waitForElement('[data-action="generate-dashboard-report"]');
 
         expect(document.querySelector(".dashboard-rating-card #rating-notes-heading").textContent).toBe("Notas das avaliações");
-        expect(document.querySelector(".kpi-card:nth-child(2) .kpi-value").textContent).toBe("1");
-        expect(document.querySelector(".kpi-card:nth-child(2) .kpi-trend").classList.contains("is-positive")).toBe(true);
+        expect([...document.querySelectorAll(".kpi-label")].map((item) => item.textContent)).toEqual([
+            "Total Vendido",
+            "Ticket Médio",
+            "Novos Clientes",
+            "Clientes Satisfeitos"
+        ]);
+        expect(document.querySelector(".kpi-card:nth-child(1) .kpi-value").textContent).toMatch(/^R\$/);
+        expect(document.querySelector(".kpi-card:nth-child(2) .kpi-value").textContent).toMatch(/^R\$/);
+        expect(document.querySelector(".kpi-card:nth-child(4) .kpi-value").textContent).toMatch(/%$/);
+        expect([...document.querySelectorAll("[data-period]")].map((item) => item.textContent)).toEqual([
+            "Hoje",
+            "Últimos 7 dias",
+            "Últimos 30 dias",
+            "Personalizado"
+        ]);
         expect(document.querySelectorAll(".feedback-item")).toHaveLength(3);
         expect(document.querySelector(".location-list").querySelectorAll(".location-row")).toHaveLength(5);
 

@@ -33,7 +33,9 @@
         registerDraft: loadRegisterDraft(),
         selectedRating: 0,
         selectedCategory: "Todas",
-        selectedPeriod: 7,
+        selectedPeriod: "7",
+        selectedPeriodStart: "",
+        selectedPeriodEnd: "",
         selectedRatingFilter: "Todas",
         feedbackSearch: "",
         showAllFeedback: false,
@@ -153,6 +155,14 @@
         return Number.isNaN(date.getTime())
             ? "Não informado"
             : new Intl.DateTimeFormat("pt-BR").format(date);
+    }
+
+    function formatDateInput(date) {
+        const value = new Date(date);
+        const year = value.getFullYear();
+        const month = String(value.getMonth() + 1).padStart(2, "0");
+        const day = String(value.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
     }
 
     function fullName() {
@@ -903,22 +913,28 @@
     function dashboardScreen() {
         const dashboard = state.dashboard || { users: [], feedbacks: [], redemptions: [], stampEvents: [] };
         const users = dashboard.users.filter((user) => Number(user.funcao) === 0 && Number(user.statusUsuario) === 1);
-        const periodDays = Number(state.selectedPeriod);
-        const periodFeedbacks = withinSelectedPeriod(dashboard.feedbacks);
-        const periodStamps = withinSelectedPeriod(dashboard.stampEvents || []);
-        const periodRedemptions = withinSelectedPeriod(dashboard.redemptions);
-        const newCustomers = filterByPeriod(users, "criadoEm", periodDays);
-        const previousFeedbacks = filterByPeriod(dashboard.feedbacks, "dataHora", periodDays, 1);
-        const previousStamps = filterByPeriod(dashboard.stampEvents || [], "dataHora", periodDays, 1);
-        const previousRedemptions = filterByPeriod(dashboard.redemptions, "dataHora", periodDays, 1);
-        const previousCustomers = filterByPeriod(users, "criadoEm", periodDays, 1);
-        const average = averageRating(periodFeedbacks);
-        const previousAverage = averageRating(previousFeedbacks);
+        const currentRange = selectedPeriodRange();
+        const previousRange = selectedPeriodRange(1);
+        const periodDays = periodDurationDays(currentRange);
+        const periodFeedbacks = filterByDateRange(dashboard.feedbacks, "dataHora", currentRange);
+        const periodStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", currentRange);
+        const periodRedemptions = filterByDateRange(dashboard.redemptions, "dataHora", currentRange);
+        const previousFeedbacks = filterByDateRange(dashboard.feedbacks, "dataHora", previousRange);
+        const previousStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", previousRange);
+        const previousRedemptions = filterByDateRange(dashboard.redemptions, "dataHora", previousRange);
+        const totalSold = totalPurchaseValue(periodStamps);
+        const previousTotalSold = totalPurchaseValue(previousStamps);
+        const averageTicket = averagePurchasePerCustomer(periodStamps);
+        const previousAverageTicket = averagePurchasePerCustomer(previousStamps);
+        const newCustomers = firstStampCustomers(dashboard.stampEvents || [], currentRange);
+        const previousCustomers = firstStampCustomers(dashboard.stampEvents || [], previousRange);
+        const satisfied = satisfiedFeedbackRate(periodFeedbacks);
+        const previousSatisfied = satisfiedFeedbackRate(previousFeedbacks);
         const metrics = [
-            { label: "Avaliação média", value: `${average.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`, note: `${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} no período`, trend: metricTrend(average, previousAverage, periodDays, true) },
-            { label: "Clientes novos", value: newCustomers.length.toLocaleString("pt-BR"), note: periodDays ? `Cadastros nos últimos ${periodDays} dias` : "Cadastros desde o início", trend: metricTrend(newCustomers.length, previousCustomers.length, periodDays) },
-            { label: "Selos emitidos", value: periodStamps.length.toLocaleString("pt-BR"), note: "Compras elegíveis registradas no período", trend: metricTrend(periodStamps.length, previousStamps.length, periodDays) },
-            { label: "Resgates realizados", value: periodRedemptions.length.toLocaleString("pt-BR"), note: "Recompensas trocadas no período", trend: metricTrend(periodRedemptions.length, previousRedemptions.length, periodDays) }
+            { label: "Total Vendido", value: formatCurrency(totalSold), note: `${periodStamps.length} venda(s) registrada(s) no período`, trend: currencyMetricTrend(totalSold, previousTotalSold) },
+            { label: "Ticket Médio", value: formatCurrency(averageTicket), note: "Valor médio gasto por cliente no período", trend: currencyMetricTrend(averageTicket, previousAverageTicket) },
+            { label: "Novos Clientes", value: newCustomers.length.toLocaleString("pt-BR"), note: "Primeiro selo registrado no período", trend: metricTrend(newCustomers.length, previousCustomers.length, periodDays) },
+            { label: "Clientes Satisfeitos", value: `${satisfied.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`, note: `${periodFeedbacks.filter((item) => Number(item.nota) >= 4).length} de ${periodFeedbacks.length} avaliações com nota 4 ou 5`, trend: percentagePointTrend(satisfied, previousSatisfied) }
         ];
         return `${header({ authenticated: true, admin: true })}
         <main id="main-content" class="page page-wide" role="main">
@@ -945,9 +961,14 @@
             ${state.dashboardError ? `<div class="alert alert-error" role="alert"><p>${escapeHtml(state.dashboardError)} <button class="btn btn-quiet btn-small" type="button" data-action="refresh-dashboard">Tentar novamente</button></p></div>` : ""}
             <div class="filter-row">
                 <h2 class="sr-only">Período dos indicadores</h2>
-                <div class="period-pills" aria-label="Período dos feedbacks">
-                    ${[7, 30, 90, 0].map((days) => `<button class="pill" type="button" data-period="${days}" aria-pressed="${state.selectedPeriod === days}">${days ? `${days} dias` : "Todos"}</button>`).join("")}
-                </div><div class="dashboard-actions"><span class="meta">${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} · ${periodStamps.length} selos · ${periodRedemptions.length} resgates</span><button class="btn btn-secondary btn-small" type="button" data-action="generate-dashboard-report">Gerar relatório</button></div>
+                <div class="period-pills" aria-label="Período dos indicadores">
+                    ${[["today", "Hoje"], ["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["custom", "Personalizado"]].map(([value, label]) => `<button class="pill" type="button" data-period="${value}" aria-pressed="${state.selectedPeriod === value}">${label}</button>`).join("")}
+                </div>
+                ${state.selectedPeriod === "custom" ? `<div class="inline-actions dashboard-custom-period">
+                    <div class="field"><label for="dashboard-period-start">Data inicial</label><input id="dashboard-period-start" class="input" type="date" data-period-date="start" value="${escapeHtml(state.selectedPeriodStart)}"></div>
+                    <div class="field"><label for="dashboard-period-end">Data final</label><input id="dashboard-period-end" class="input" type="date" data-period-date="end" value="${escapeHtml(state.selectedPeriodEnd)}"></div>
+                </div>` : ""}
+                <div class="dashboard-actions"><span class="meta">${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} · ${periodStamps.length} selos · ${periodRedemptions.length} resgates</span><button class="btn btn-secondary btn-small" type="button" data-action="generate-dashboard-report">Gerar relatório</button></div>
             </div>
             <section class="grid grid-4" aria-label="Indicadores">
                 ${metrics.map((metric) => `<article class="card kpi-card"><p class="kpi-label">${escapeHtml(metric.label)}</p><p class="kpi-value">${escapeHtml(metric.value)}</p><p class="kpi-note">${escapeHtml(metric.note)}</p><div class="kpi-trend ${metric.trend.className}" aria-label="${escapeHtml(metric.trend.label)}"><span aria-hidden="true">${metric.trend.icon}</span><span>${escapeHtml(metric.trend.text)}</span></div></article>`).join("")}
@@ -1155,8 +1176,91 @@
             .sort((a, b) => new Date(b.dataHora) - new Date(a.dataHora));
     }
 
+    function selectedPeriodRange(offset = 0) {
+        const now = new Date();
+        let start;
+        let end;
+        if (state.selectedPeriod === "custom" && state.selectedPeriodStart && state.selectedPeriodEnd) {
+            start = new Date(`${state.selectedPeriodStart}T00:00:00`);
+            end = new Date(`${state.selectedPeriodEnd}T00:00:00`);
+            end.setDate(end.getDate() + 1);
+            if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start >= end) {
+                start = new Date(now);
+                start.setDate(start.getDate() - 7);
+                end = now;
+            }
+        } else if (state.selectedPeriod === "today") {
+            start = new Date(now);
+            start.setHours(0, 0, 0, 0);
+            end = now;
+        } else {
+            const days = Number(state.selectedPeriod) || 7;
+            end = now;
+            start = new Date(end);
+            start.setDate(start.getDate() - days);
+        }
+        const duration = end.getTime() - start.getTime();
+        return {
+            start: new Date(start.getTime() - duration * offset),
+            end: new Date(end.getTime() - duration * offset)
+        };
+    }
+
+    function periodDurationDays(range) {
+        return Math.max(1, Math.ceil((range.end.getTime() - range.start.getTime()) / (24 * 60 * 60 * 1000)));
+    }
+
+    function periodRangeLabel(range) {
+        const formatter = new Intl.DateTimeFormat("pt-BR");
+        const inclusiveEnd = new Date(range.end);
+        inclusiveEnd.setMilliseconds(inclusiveEnd.getMilliseconds() - 1);
+        return `${formatter.format(range.start)} a ${formatter.format(inclusiveEnd)}`;
+    }
+
+    function filterByDateRange(items, dateField, range) {
+        return items.filter((item) => {
+            const date = new Date(item?.[dateField]);
+            return !Number.isNaN(date.getTime()) && date >= range.start && date < range.end;
+        });
+    }
+
+    function totalPurchaseValue(stamps) {
+        return stamps.reduce((total, item) => total + Math.max(0, Number(item.valorCompra) || 0), 0);
+    }
+
+    function averagePurchasePerCustomer(stamps) {
+        const totals = new Map();
+        stamps.forEach((item) => {
+            const customerId = Number(item.idUsuario);
+            const value = Number(item.valorCompra);
+            if (!Number.isFinite(customerId) || !Number.isFinite(value) || value < 0) return;
+            totals.set(customerId, (totals.get(customerId) || 0) + value);
+        });
+        const values = [...totals.values()];
+        return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+    }
+
+    function firstStampCustomers(stamps, range) {
+        const firstStampByCustomer = new Map();
+        stamps.forEach((item) => {
+            const date = new Date(item.dataHora);
+            if (Number.isNaN(date.getTime())) return;
+            const customerId = Number(item.idUsuario);
+            const current = firstStampByCustomer.get(customerId);
+            if (!current || date < current) firstStampByCustomer.set(customerId, date);
+        });
+        return [...firstStampByCustomer.entries()]
+            .filter(([, date]) => date >= range.start && date < range.end)
+            .map(([customerId]) => customerId);
+    }
+
+    function satisfiedFeedbackRate(feedbacks) {
+        if (!feedbacks.length) return 0;
+        return (feedbacks.filter((item) => Number(item.nota) >= 4).length / feedbacks.length) * 100;
+    }
+
     function withinSelectedPeriod(feedbacks) {
-        return filterByPeriod(feedbacks, "dataHora", Number(state.selectedPeriod));
+        return filterByDateRange(feedbacks, "dataHora", selectedPeriodRange());
     }
 
     function filterByPeriod(items, dateField, days, offset = 0, now = new Date()) {
@@ -1197,6 +1301,34 @@
         return { icon, text: delta, className, label };
     }
 
+    function currencyMetricTrend(current, previous) {
+        const difference = current - previous;
+        if (difference === 0) {
+            return { icon: "→", text: "Sem variação vs. período anterior", className: "is-neutral", label: "Sem variação em relação ao período anterior" };
+        }
+        const text = `${difference > 0 ? "+" : "−"}${formatCurrency(Math.abs(difference))} vs. período anterior`;
+        return {
+            icon: difference > 0 ? "↑" : "↓",
+            text,
+            className: difference > 0 ? "is-positive" : "is-negative",
+            label: text
+        };
+    }
+
+    function percentagePointTrend(current, previous) {
+        const difference = current - previous;
+        if (difference === 0) {
+            return { icon: "→", text: "Sem variação vs. período anterior", className: "is-neutral", label: "Sem variação em relação ao período anterior" };
+        }
+        const text = `${difference > 0 ? "+" : ""}${difference.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} p.p. vs. período anterior`;
+        return {
+            icon: difference > 0 ? "↑" : "↓",
+            text,
+            className: difference > 0 ? "is-positive" : "is-negative",
+            label: text
+        };
+    }
+
     function generateDashboardReport() {
         const dashboard = state.dashboard;
         if (!dashboard) {
@@ -1208,25 +1340,29 @@
             return;
         }
 
-        const days = Number(state.selectedPeriod);
+        const currentRange = selectedPeriodRange();
+        const previousRange = selectedPeriodRange(1);
+        const days = periodDurationDays(currentRange);
         const customers = (dashboard.users || []).filter((user) => Number(user.funcao) === 0 && Number(user.statusUsuario) === 1);
-        const periodFeedbacks = withinSelectedPeriod(dashboard.feedbacks || []);
-        const periodStamps = filterByPeriod(dashboard.stampEvents || [], "dataHora", days);
-        const periodRedemptions = filterByPeriod(dashboard.redemptions || [], "dataHora", days);
-        const periodCustomers = filterByPeriod(customers, "criadoEm", days);
-        const previousFeedbacks = filterByPeriod(dashboard.feedbacks || [], "dataHora", days, 1);
-        const previousStamps = filterByPeriod(dashboard.stampEvents || [], "dataHora", days, 1);
-        const previousRedemptions = filterByPeriod(dashboard.redemptions || [], "dataHora", days, 1);
-        const previousCustomers = filterByPeriod(customers, "criadoEm", days, 1);
-        const average = averageRating(periodFeedbacks);
-        const previousAverage = averageRating(previousFeedbacks);
-        const periodLabel = days ? `Últimos ${days} dias` : "Todos os períodos";
+        const periodFeedbacks = filterByDateRange(dashboard.feedbacks || [], "dataHora", currentRange);
+        const periodStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", currentRange);
+        const previousFeedbacks = filterByDateRange(dashboard.feedbacks || [], "dataHora", previousRange);
+        const previousStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", previousRange);
+        const totalSold = totalPurchaseValue(periodStamps);
+        const previousTotalSold = totalPurchaseValue(previousStamps);
+        const averageTicket = averagePurchasePerCustomer(periodStamps);
+        const previousAverageTicket = averagePurchasePerCustomer(previousStamps);
+        const periodCustomers = firstStampCustomers(dashboard.stampEvents || [], currentRange);
+        const previousCustomers = firstStampCustomers(dashboard.stampEvents || [], previousRange);
+        const satisfied = satisfiedFeedbackRate(periodFeedbacks);
+        const previousSatisfied = satisfiedFeedbackRate(previousFeedbacks);
+        const periodLabel = periodRangeLabel(currentRange);
         const rows = [
             ["Relatório Hachi Conecta", "Período", periodLabel, ""],
-            ["Indicadores", "Avaliação média", average.toFixed(1), metricTrend(average, previousAverage, days, true).label],
-            ["Indicadores", "Clientes novos", periodCustomers.length, metricTrend(periodCustomers.length, previousCustomers.length, days).label],
-            ["Indicadores", "Selos emitidos", periodStamps.length, metricTrend(periodStamps.length, previousStamps.length, days).label],
-            ["Indicadores", "Resgates realizados", periodRedemptions.length, metricTrend(periodRedemptions.length, previousRedemptions.length, days).label],
+            ["Indicadores", "Total Vendido", formatCurrency(totalSold), currencyMetricTrend(totalSold, previousTotalSold).label],
+            ["Indicadores", "Ticket Médio", formatCurrency(averageTicket), currencyMetricTrend(averageTicket, previousAverageTicket).label],
+            ["Indicadores", "Novos Clientes", periodCustomers.length, metricTrend(periodCustomers.length, previousCustomers.length, days).label],
+            ["Indicadores", "Clientes Satisfeitos", `${satisfied.toFixed(0)}%`, percentagePointTrend(satisfied, previousSatisfied).label],
             [],
             ["Feedbacks", "Data", "Nota", "Comentário"]
         ];
@@ -2438,7 +2574,14 @@
             return;
         }
         if (target.dataset.period) {
-            state.selectedPeriod = Number(target.dataset.period);
+            state.selectedPeriod = target.dataset.period;
+            if (state.selectedPeriod === "custom" && (!state.selectedPeriodStart || !state.selectedPeriodEnd)) {
+                const end = new Date();
+                const start = new Date(end);
+                start.setDate(start.getDate() - 6);
+                state.selectedPeriodStart = formatDateInput(start);
+                state.selectedPeriodEnd = formatDateInput(end);
+            }
             state.showAllFeedback = false;
             render();
             return;
@@ -2641,6 +2784,12 @@
             if (filter === "location") state.clientLocationFilter = event.target.value;
             if (filter === "rating") state.clientRatingFilter = event.target.value;
             if (filter === "age") state.clientAgeFilter = event.target.value;
+            render({ preserveFocus: event.target });
+            return;
+        }
+        if (event.target.matches("[data-period-date]")) {
+            if (event.target.dataset.periodDate === "start") state.selectedPeriodStart = event.target.value;
+            if (event.target.dataset.periodDate === "end") state.selectedPeriodEnd = event.target.value;
             render({ preserveFocus: event.target });
         }
     }
