@@ -42,6 +42,8 @@
         visitChartPeriod: "7",
         selectedRatingFilter: "Todas",
         feedbackSearch: "",
+        feedbackPeriodStart: "",
+        feedbackPeriodEnd: "",
         showAllFeedback: false,
         showAllLocations: false,
         adminTab: "overview",
@@ -1017,7 +1019,7 @@
     }
 
     function dashboardFeedbacks({ dashboard, users, periodFeedbacks }) {
-        const matchingFeedbacks = filteredFeedbacks(dashboard.feedbacks);
+        const matchingFeedbacks = filteredFeedbacks(dashboard.feedbacks, users);
         const recent = state.showAllFeedback ? matchingFeedbacks : matchingFeedbacks.slice(0, 3);
         return `<section class="admin-feedbacks" aria-labelledby="admin-feedbacks-title">
             <div class="clients-heading"><div><p class="eyebrow">Experiência do cliente</p><h2 id="admin-feedbacks-title">Feedbacks</h2><p class="muted">Consulte as notas e os comentários enviados pelos clientes.</p></div><span class="badge">${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} no período</span></div>
@@ -1026,14 +1028,24 @@
                 ${ratingDistributionMarkup(periodFeedbacks)}
             </section>
             <section class="card stack admin-feedback-list" aria-labelledby="feedback-heading">
-                <div class="filter-row"><div><p class="eyebrow">A voz dos clientes</p><h2 id="feedback-heading">Feedbacks recebidos</h2></div><span class="badge">${matchingFeedbacks.length} ${state.selectedRatingFilter === "Todas" ? "no período" : "correspondentes"}</span></div>
-                <div class="field feedback-search-field"><label for="feedback-search">Pesquisar nos comentários</label><input id="feedback-search" class="input" type="search" data-focus-key="feedback-search" data-feedback-search value="${escapeHtml(state.feedbackSearch)}" placeholder="Digite uma palavra ou trecho do comentário" autocomplete="off"></div>
-                <div class="rating-filters" aria-label="Filtrar por nota">
-                    ${["Todas", 5, 4, 3, 2, 1].map((rating) => `<button class="pill" type="button" data-rating-filter="${rating}" aria-pressed="${String(state.selectedRatingFilter) === String(rating)}">${rating === "Todas" ? "Todas" : `${rating} estrela(s)`}</button>`).join("")}
+                <div class="filter-row"><div><p class="eyebrow">A voz dos clientes</p><h2 id="feedback-heading">Feedbacks recebidos</h2></div><span class="badge" role="status">${matchingFeedbacks.length} ${matchingFeedbacks.length === 1 ? "avaliação encontrada" : "avaliações encontradas"}</span></div>
+                <div class="feedback-filter-grid">
+                    <div class="field feedback-search-field"><label for="feedback-search">Pesquisar comentários</label><input id="feedback-search" class="input" type="search" data-focus-key="feedback-search" data-feedback-search value="${escapeHtml(state.feedbackSearch)}" placeholder="Pesquisar por nome do cliente ou palavra-chave..." autocomplete="off"></div>
+                    <div class="field feedback-rating-field"><label for="feedback-rating-filter">Avaliação</label><select id="feedback-rating-filter" class="input" data-focus-key="feedback-rating" data-feedback-rating-filter>
+                        ${[["Todas", "Todas as avaliações"], ["1", "1 estrela"], ["2", "2 estrelas"], ["3", "3 estrelas"], ["4", "4 estrelas"], ["5", "5 estrelas"]].map(([value, label]) => `<option value="${value}" ${String(state.selectedRatingFilter) === value ? "selected" : ""}>${label}</option>`).join("")}
+                    </select></div>
+                    <fieldset class="feedback-period-group">
+                        <legend>Período</legend>
+                        <div class="feedback-period-controls">
+                            <div class="field"><label for="feedback-period-start">Data inicial</label><input id="feedback-period-start" class="input" type="date" data-focus-key="feedback-period-start" data-feedback-date="start" value="${escapeHtml(state.feedbackPeriodStart)}"></div>
+                            <div class="field"><label for="feedback-period-end">Data final</label><input id="feedback-period-end" class="input" type="date" data-focus-key="feedback-period-end" data-feedback-date="end" value="${escapeHtml(state.feedbackPeriodEnd)}"></div>
+                            <button class="btn btn-quiet btn-small" type="button" data-action="clear-feedback-period" ${(state.feedbackPeriodStart || state.feedbackPeriodEnd) ? "" : "disabled"}>Limpar período</button>
+                        </div>
+                    </fieldset>
                 </div>
                 ${recent.length
                     ? `<div class="feedback-list">${recent.map((item) => feedbackCard(item, users)).join("")}</div>`
-                    : `<div class="empty-state"><strong>${state.feedbackSearch ? "Nenhum comentário encontrado." : "Nenhum feedback registrado neste período."}</strong><span>${state.feedbackSearch ? "Tente outra palavra ou limpe a busca." : "As avaliações enviadas aparecerão aqui."}</span></div>`}
+                    : `<div class="empty-state"><strong>Nenhuma avaliação foi encontrada.</strong><span>Ajuste a pesquisa, a nota ou o período para tentar novamente.</span></div>`}
                 ${matchingFeedbacks.length > 3 ? `<button class="btn btn-quiet btn-small list-toggle" type="button" data-focus-key="feedback-list-toggle" data-action="toggle-feedback-list">${state.showAllFeedback ? "Mostrar menos" : `Mostrar todos (${matchingFeedbacks.length})`}</button>` : ""}
             </section>
         </section>`;
@@ -1224,15 +1236,22 @@
         </article>`;
     }
 
-    function filteredFeedbacks(feedbacks) {
-        const periodIds = new Set(withinSelectedPeriod(feedbacks));
+    function filteredFeedbacks(feedbacks, users = state.dashboard?.users || []) {
         const query = normalizeText(state.feedbackSearch);
+        const start = state.feedbackPeriodStart ? new Date(`${state.feedbackPeriodStart}T00:00:00`) : null;
+        const end = state.feedbackPeriodEnd ? new Date(`${state.feedbackPeriodEnd}T00:00:00`) : null;
+        if (end) end.setDate(end.getDate() + 1);
         return feedbacks
             .filter((item) => {
-                const matchesPeriod = periodIds.has(item);
+                const publishedAt = new Date(item.dataHora);
+                const user = users.find((entry) => Number(entry.idUsuario) === Number(item.idUsuario));
+                const matchesPeriod = !Number.isNaN(publishedAt.getTime()) &&
+                    (!start || publishedAt >= start) &&
+                    (!end || publishedAt < end);
                 const matchesRating = state.selectedRatingFilter === "Todas" ||
                     Number(item.nota) === Number(state.selectedRatingFilter);
-                const matchesSearch = !query || normalizeText(item.comentario || "").includes(query);
+                const matchesSearch = !query ||
+                    normalizeText(`${user?.nome || ""} ${item.comentario || ""}`).includes(query);
                 return matchesPeriod && matchesRating && matchesSearch;
             })
             .sort((a, b) => new Date(b.dataHora) - new Date(a.dataHora));
@@ -1438,10 +1457,6 @@
     function satisfiedFeedbackRate(feedbacks) {
         if (!feedbacks.length) return 0;
         return (feedbacks.filter((item) => Number(item.nota) >= 4).length / feedbacks.length) * 100;
-    }
-
-    function withinSelectedPeriod(feedbacks) {
-        return filterByDateRange(feedbacks, "dataHora", selectedPeriodRange());
     }
 
     function filterByPeriod(items, dateField, days, offset = 0, now = new Date()) {
@@ -2729,7 +2744,7 @@
     }
 
     function handleClick(event) {
-        const target = event.target.closest("[data-route], [data-action], [data-demo-role], [data-category], [data-period], [data-rating-filter], [data-rating], [data-admin-tab]");
+        const target = event.target.closest("[data-route], [data-action], [data-demo-role], [data-category], [data-period], [data-rating], [data-admin-tab]");
         if (!target) return;
 
         if (target.dataset.route) {
@@ -2764,12 +2779,6 @@
                 state.selectedPeriodStart = formatDateInput(start);
                 state.selectedPeriodEnd = formatDateInput(end);
             }
-            state.showAllFeedback = false;
-            render();
-            return;
-        }
-        if (target.dataset.ratingFilter) {
-            state.selectedRatingFilter = target.dataset.ratingFilter;
             state.showAllFeedback = false;
             render();
             return;
@@ -2832,6 +2841,12 @@
                 state.clientRatingFilter = "all";
                 state.clientAgeFilter = "all";
                 state.clientTicketFilter = "all";
+                render();
+                break;
+            case "clear-feedback-period":
+                state.feedbackPeriodStart = "";
+                state.feedbackPeriodEnd = "";
+                state.showAllFeedback = false;
                 render();
                 break;
             case "toggle-feedback-list":
@@ -2968,6 +2983,19 @@
             if (filter === "rating") state.clientRatingFilter = event.target.value;
             if (filter === "age") state.clientAgeFilter = event.target.value;
             if (filter === "ticket") state.clientTicketFilter = event.target.value;
+            render({ preserveFocus: event.target });
+            return;
+        }
+        if (event.target.matches("[data-feedback-rating-filter]")) {
+            state.selectedRatingFilter = event.target.value;
+            state.showAllFeedback = false;
+            render({ preserveFocus: event.target });
+            return;
+        }
+        if (event.target.matches("[data-feedback-date]")) {
+            if (event.target.dataset.feedbackDate === "start") state.feedbackPeriodStart = event.target.value;
+            if (event.target.dataset.feedbackDate === "end") state.feedbackPeriodEnd = event.target.value;
+            state.showAllFeedback = false;
             render({ preserveFocus: event.target });
             return;
         }

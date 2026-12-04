@@ -998,14 +998,6 @@ h3 {
     scrollbar-width: thin;
 }
 
-.rating-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    min-height: 36px;
-}
-
 .pill {
     display: inline-flex;
     height: 36px;
@@ -1376,6 +1368,18 @@ h3 {
 
 .feedback-search-field { width: 100%; }
 .feedback-search-field .input { min-width: 0; }
+.feedback-filter-grid {
+    display: grid;
+    grid-template-columns: minmax(260px, 1.5fr) minmax(180px, .7fr) minmax(380px, 1.5fr);
+    align-items: end;
+    gap: 16px;
+}
+.feedback-rating-field .input { min-width: 0; }
+.feedback-period-group { min-width: 0; margin: 0; padding: 0; border: 0; }
+.feedback-period-group legend { margin-bottom: 8px; font-size: .86rem; font-weight: 700; }
+.feedback-period-controls { display: grid; grid-template-columns: repeat(2, minmax(130px, 1fr)) auto; align-items: end; gap: 10px; }
+.feedback-period-controls .input { min-width: 0; }
+.feedback-period-controls .btn { min-height: 44px; white-space: nowrap; }
 .list-toggle { justify-self: start; }
 
 .feedback-item {
@@ -2212,6 +2216,8 @@ h3 {
     .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .client-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .client-search-field { grid-column: span 2; }
+    .feedback-filter-grid { grid-template-columns: minmax(0, 1fr) minmax(180px, .6fr); }
+    .feedback-period-group { grid-column: 1 / -1; }
 }
 @media (max-width: 700px) {
     .home-hero { grid-template-columns: minmax(0, 1fr); padding: 28px 22px; }
@@ -2224,9 +2230,12 @@ h3 {
     .dashboard-rating-card .rating-distribution { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .dashboard-rating-card .rating-summary { flex-wrap: wrap; }
     .specialty-grid, .visit-card, .client-filters { grid-template-columns: minmax(0, 1fr); }
+    .feedback-filter-grid, .feedback-period-controls { grid-template-columns: minmax(0, 1fr); }
     .visit-card { align-items: start; }
     .visit-card .btn { justify-self: start; }
     .client-search-field, .client-filter-footer { grid-column: auto; }
+    .feedback-period-group { grid-column: auto; }
+    .feedback-period-controls .btn { justify-self: start; }
     .client-filter-footer { align-items: flex-start; flex-direction: column; }
     .modal-backdrop-drawer { align-items: flex-end; }
     .modal-drawer { width: 100%; height: 94vh; height: 94dvh; max-height: 94vh; max-height: 94dvh; border-radius: 18px 18px 0 0; }

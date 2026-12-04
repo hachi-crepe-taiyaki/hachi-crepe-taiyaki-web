@@ -241,14 +241,52 @@ describe("local interface interactions", () => {
 
         document.querySelector('[data-admin-tab="feedbacks"]').click();
         expect(document.querySelector(".dashboard-rating-card #rating-notes-heading").textContent).toBe("Notas das avaliações");
+        expect(document.querySelectorAll("[data-rating-filter]")).toHaveLength(0);
+        const feedbackRating = document.querySelector("[data-feedback-rating-filter]");
+        expect(feedbackRating.value).toBe("Todas");
+        expect([...feedbackRating.options].map((option) => option.textContent)).toEqual([
+            "Todas as avaliações",
+            "1 estrela",
+            "2 estrelas",
+            "3 estrelas",
+            "4 estrelas",
+            "5 estrelas"
+        ]);
+        expect(document.querySelector("[data-feedback-search]").placeholder).toBe("Pesquisar por nome do cliente ou palavra-chave...");
         expect(document.querySelectorAll(".feedback-item")).toHaveLength(3);
         document.querySelector('[data-action="toggle-feedback-list"]').click();
         expect(document.querySelectorAll(".feedback-item").length).toBeGreaterThan(3);
         const feedbackSearch = document.querySelector("[data-feedback-search]");
-        feedbackSearch.value = "manga";
+        feedbackSearch.value = "MANGA";
         feedbackSearch.dispatchEvent(new Event("input", { bubbles: true }));
         expect(document.querySelectorAll(".feedback-item")).toHaveLength(1);
         expect(document.querySelector(".feedback-item").textContent).toContain("Manga fresca e deliciosa.");
+
+        const today = new Date().toISOString().slice(0, 10);
+        const ratingFilter = document.querySelector("[data-feedback-rating-filter]");
+        ratingFilter.value = "5";
+        ratingFilter.dispatchEvent(new Event("change", { bubbles: true }));
+        const startDate = document.querySelector('[data-feedback-date="start"]');
+        startDate.value = today;
+        startDate.dispatchEvent(new Event("change", { bubbles: true }));
+        const endDate = document.querySelector('[data-feedback-date="end"]');
+        endDate.value = today;
+        endDate.dispatchEvent(new Event("change", { bubbles: true }));
+        const nameSearch = document.querySelector("[data-feedback-search]");
+        nameSearch.value = "camila tanaka";
+        nameSearch.dispatchEvent(new Event("input", { bubbles: true }));
+        expect(document.querySelectorAll(".feedback-item")).toHaveLength(1);
+        expect(document.querySelector(".feedback-item").textContent).toContain("Camila Tanaka");
+        expect(document.querySelector(".feedback-item .badge").textContent).toBe("5/5");
+        expect(document.querySelector(".admin-feedback-list [role='status']").textContent).toContain("1 avaliação encontrada");
+
+        const noResultsSearch = document.querySelector("[data-feedback-search]");
+        noResultsSearch.value = "comentário inexistente";
+        noResultsSearch.dispatchEvent(new Event("input", { bubbles: true }));
+        expect(document.querySelector(".admin-feedback-list .empty-state").textContent).toContain("Nenhuma avaliação foi encontrada.");
+        document.querySelector('[data-action="clear-feedback-period"]').click();
+        expect(document.querySelector('[data-feedback-date="start"]').value).toBe("");
+        expect(document.querySelector('[data-feedback-date="end"]').value).toBe("");
 
         document.querySelector('[data-admin-tab="clients"]').click();
 
