@@ -1035,7 +1035,7 @@
                         ${[["Todas", "Todas as avaliações"], ["1", "1 estrela"], ["2", "2 estrelas"], ["3", "3 estrelas"], ["4", "4 estrelas"], ["5", "5 estrelas"]].map(([value, label]) => `<option value="${value}" ${String(state.selectedRatingFilter) === value ? "selected" : ""}>${label}</option>`).join("")}
                     </select></div>
                     <fieldset class="feedback-period-group">
-                        <legend>Período</legend>
+                        <legend class="sr-only">Período</legend>
                         <div class="feedback-period-controls">
                             <div class="field"><label for="feedback-period-start">Data inicial</label><input id="feedback-period-start" class="input" type="date" data-focus-key="feedback-period-start" data-feedback-date="start" value="${escapeHtml(state.feedbackPeriodStart)}"></div>
                             <div class="field"><label for="feedback-period-end">Data final</label><input id="feedback-period-end" class="input" type="date" data-focus-key="feedback-period-end" data-feedback-date="end" value="${escapeHtml(state.feedbackPeriodEnd)}"></div>
