@@ -50,6 +50,7 @@
         clientLocationFilter: "all",
         clientRatingFilter: "all",
         clientAgeFilter: "all",
+        clientTicketFilter: "all",
         catalogSearch: "",
         pendingAction: null,
         products: [],
@@ -1049,6 +1050,12 @@
             const userStamps = stamps.filter((item) => Number(item.idUsuario) === Number(user.idUsuario));
             const balance = Math.max(0, Number(user.selos) || 0);
             const lifetimeStamps = Math.max(userStamps.length, balance + userRedemptions.length * STAMPS_FOR_REWARD);
+            const purchaseValues = userStamps
+                .map((item) => Number(item.valorCompra))
+                .filter((value) => Number.isFinite(value) && value >= 0);
+            const averageTicket = purchaseValues.length
+                ? purchaseValues.reduce((sum, value) => sum + value, 0) / purchaseValues.length
+                : 0;
             const orderedFeedbacks = [...userFeedbacks].sort((a, b) => new Date(b.dataHora) - new Date(a.dataHora));
             const rating = userFeedbacks.length
                 ? userFeedbacks.reduce((sum, item) => sum + Number(item.nota || 0), 0) / userFeedbacks.length
@@ -1058,6 +1065,8 @@
                 balance,
                 age: calculateAge(user.dtNasc),
                 lifetimeStamps,
+                visits: purchaseValues.length,
+                averageTicket,
                 redemptions: userRedemptions.length,
                 feedbacks: orderedFeedbacks,
                 latestFeedback: orderedFeedbacks[0] || null,
@@ -1102,10 +1111,17 @@
         return "inactive";
     }
 
+    function clientTicketGroup(averageTicket) {
+        if (averageTicket <= 50) return "up-to-50";
+        if (averageTicket <= 100) return "50-100";
+        if (averageTicket <= 150) return "100-150";
+        return "above-150";
+    }
+
     function filteredClients(customers) {
         const query = normalizeText(state.clientSearch);
         return customers.filter((customer) => {
-            const { user, balance, rating, locationGroup, age } = customer;
+            const { user, balance, rating, locationGroup, age, averageTicket } = customer;
             const searchText = normalizeText(`${user.nome} ${user.email}`);
             const phoneQuery = query.replace(/\D/g, "");
             const matchesQuery = !query ||
@@ -1119,7 +1135,9 @@
                 clientAgeGroup(age) === state.clientAgeFilter;
             const ratingGroup = rating === null ? "none" : rating >= 4 ? "promoters" : rating >= 3 ? "neutral" : "detractors";
             const matchesRating = state.clientRatingFilter === "all" || ratingGroup === state.clientRatingFilter;
-            return matchesQuery && matchesLoyalty && matchesLocation && matchesAge && matchesRating;
+            const matchesTicket = state.clientTicketFilter === "all" ||
+                clientTicketGroup(averageTicket) === state.clientTicketFilter;
+            return matchesQuery && matchesLoyalty && matchesLocation && matchesAge && matchesRating && matchesTicket;
         });
     }
 
@@ -1153,6 +1171,13 @@
             ["35-44", "35 a 44 anos"],
             ["45-plus", "45+ anos"]
         ];
+        const ticketOptions = [
+            ["all", "Todos os valores"],
+            ["up-to-50", "Até R$ 50,00"],
+            ["50-100", "De R$ 50,01 a R$ 100,00"],
+            ["100-150", "De R$ 100,01 a R$ 150,00"],
+            ["above-150", "Acima de R$ 150,00"]
+        ];
         return `<section class="client-insights" aria-labelledby="clients-title">
             <div class="clients-heading"><div><p class="eyebrow">Relacionamento com clientes</p><h2 id="clients-title">Clientes</h2><p class="muted">Combine filtros para encontrar clientes na base.</p></div><span class="badge">${users.length} clientes na base</span></div>
             <div class="client-filters card">
@@ -1161,16 +1186,17 @@
                 <div class="field"><label for="client-location-filter">Região / cidade</label><select id="client-location-filter" class="input" data-focus-key="client-location" data-client-filter="location">${locationOptions.map(([value, label]) => `<option value="${value}" ${state.clientLocationFilter === value ? "selected" : ""}>${label}</option>`).join("")}</select></div>
                 <div class="field"><label for="client-rating-filter">Perfil de avaliação</label><select id="client-rating-filter" class="input" data-focus-key="client-rating" data-client-filter="rating">${ratingOptions.map(([value, label]) => `<option value="${value}" ${state.clientRatingFilter === value ? "selected" : ""}>${label}</option>`).join("")}</select></div>
                 <div class="field"><label for="client-age-filter">Faixa etária</label><select id="client-age-filter" class="input" data-focus-key="client-age" data-client-filter="age">${ageOptions.map(([value, label]) => `<option value="${value}" ${state.clientAgeFilter === value ? "selected" : ""}>${label}</option>`).join("")}</select></div>
+                <div class="field"><label for="client-ticket-filter">Ticket Médio</label><select id="client-ticket-filter" class="input" data-focus-key="client-ticket" data-client-filter="ticket">${ticketOptions.map(([value, label]) => `<option value="${value}" ${state.clientTicketFilter === value ? "selected" : ""}>${label}</option>`).join("")}</select></div>
                 <div class="client-filter-footer"><span role="status">Mostrando <strong>${filtered.length}</strong> de <strong>${users.length}</strong> clientes encontrados</span><button class="btn btn-quiet btn-small" type="button" data-action="clear-client-filters">Limpar filtros</button></div>
             </div>
             <section class="client-list-section" aria-labelledby="client-list-title"><div class="section-heading"><div><p class="eyebrow">Base de relacionamento</p><h3 id="client-list-title">Clientes encontrados</h3></div></div>
-                ${filtered.length ? `<div class="data-table-wrap client-table-wrap"><table class="data-table client-table"><thead><tr><th>Cliente</th><th>Idade</th><th>Cidade / região</th><th>Progresso de selos</th><th>Resgates</th><th>Última avaliação</th><th></th></tr></thead><tbody>${filtered.map((customer) => clientTableRow(customer)).join("")}</tbody></table></div>` : `<div class="empty-state card"><strong>Nenhum cliente corresponde aos filtros.</strong><span>Altere a busca ou limpe os filtros para ver a base completa.</span></div>`}
+                ${filtered.length ? `<div class="data-table-wrap client-table-wrap"><table class="data-table client-table"><thead><tr><th>Cliente</th><th>Idade</th><th>Cidade / região</th><th>Progresso de selos</th><th>Ticket Médio</th><th>Última avaliação</th><th></th></tr></thead><tbody>${filtered.map((customer) => clientTableRow(customer)).join("")}</tbody></table></div>` : `<div class="empty-state card"><strong>Nenhum cliente corresponde aos filtros.</strong><span>Altere a busca ou limpe os filtros para ver a base completa.</span></div>`}
             </section>
         </section>`;
     }
 
     function clientTableRow(customer) {
-        const { user, balance, redemptions, latestFeedback, rating, age } = customer;
+        const { user, balance, averageTicket, latestFeedback, age } = customer;
         const loyaltyClass = `loyalty-status-${customerLoyaltyStatus(balance)}`;
         const ratingText = latestFeedback ? `${latestFeedback.nota}/5 ★` : "Sem avaliação";
         const progress = Math.min(100, (balance / STAMPS_FOR_REWARD) * 100);
@@ -1179,7 +1205,7 @@
             <td>${age === null ? "Não informado" : `${age} anos`}</td>
             <td>${escapeHtml([user.cidade, user.regiao].filter(Boolean).join(" · ") || "Não informado")}</td>
             <td><span class="loyalty-status ${loyaltyClass}">${balance}/${STAMPS_FOR_REWARD}</span><div class="client-progress" role="img" aria-label="${balance} de 12 selos"><span style="width:${progress}%"></span></div></td>
-            <td>${redemptions}</td>
+            <td>${formatCurrency(averageTicket)}</td>
             <td><span class="${latestFeedback && Number(latestFeedback.nota) <= 2 ? "rating-detractor" : ""}">${ratingText}</span></td>
             <td><button class="btn btn-secondary btn-small" type="button" data-action="client-details" data-client-id="${escapeHtml(user.idUsuario)}">Ver detalhes</button></td>
         </tr>`;
@@ -1974,7 +2000,7 @@
                 title: state.adminTab === "clients" ? "Clientes" : state.adminTab === "feedbacks" ? "Feedbacks" : "Painel administrativo",
                 intro: state.adminTab === "clients" ? "Filtre a base e abra os detalhes dos clientes para explorar o segmento." : state.adminTab === "feedbacks" ? "Consulte a distribuição das notas e os comentários recebidos." : "Acompanhe o período, os indicadores e os padrões de visita.",
                 steps: state.adminTab === "clients"
-                    ? ["Combine busca, fidelidade, região, avaliação e faixa etária.", "Ver detalhes abre o cadastro, o histórico e recomendações individuais.", "Limpar filtros volta a exibir toda a base."]
+                    ? ["Combine busca, fidelidade, região, avaliação, faixa etária e ticket médio.", "Ver detalhes abre o cadastro e o histórico individual.", "Limpar filtros volta a exibir toda a base."]
                     : state.adminTab === "feedbacks"
                         ? ["Confira a nota média e a distribuição de avaliações.", "Pesquise palavras nos comentários e filtre as notas por estrelas.", "Mostrar todos expande a lista de feedbacks."]
                         : ["Escolha o período dos indicadores para atualizar os KPIs.", "Os gráficos de ticket médio e visitas possuem filtros independentes.", "Gerar relatório baixa um CSV com os dados atuais."]
@@ -2014,18 +2040,6 @@
                 icon: "★"
             }))
         ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-        const recommendations = [];
-        const completedCycles = Math.floor(customer.lifetimeStamps / STAMPS_FOR_REWARD);
-        if (completedCycles) recommendations.push(`Cliente recorrente: já acumulou o equivalente a ${completedCycles} ${completedCycles === 1 ? "ciclo" : "ciclos"} completos de fidelidade.`);
-        if (customer.balance > 0 && customer.balance < STAMPS_FOR_REWARD && STAMPS_FOR_REWARD - customer.balance <= 3) {
-            recommendations.push(`Falta${STAMPS_FOR_REWARD - customer.balance === 1 ? "" : "m"} ${STAMPS_FOR_REWARD - customer.balance} selo${STAMPS_FOR_REWARD - customer.balance === 1 ? "" : "s"} para a próxima cortesia: uma boa oportunidade para incentivar o retorno.`);
-        }
-        const attentionFeedback = customer.feedbacks.find((item) => Number(item.nota) <= 3);
-        if (attentionFeedback) recommendations.push(`A avaliação ${attentionFeedback.nota}★ merece atenção: revise o comentário e priorize uma abordagem acolhedora na próxima visita.`);
-        if (recommendations.length < 2) recommendations.push(customer.feedbacks.length
-            ? "Reconheça a preferência do cliente e apresente as novidades sazonais na próxima visita."
-            : "Convide o cliente a compartilhar uma avaliação após a próxima visita.");
-        if (recommendations.length < 3) recommendations.push("Reforce que cada compra elegível a partir de R$ 40,00 gera um selo no cartão Hachi Conecta.");
         return modalShell(user.nome, `<div class="client-drawer-content">
             <section class="drawer-section"><p class="eyebrow">Dados cadastrais</p><dl class="data-list drawer-data-list">
                 <div class="data-row"><dt>E-mail</dt><dd>${escapeHtml(user.email || "Não informado")}</dd></div>
@@ -2041,7 +2055,6 @@
                 <div><span>Resgates</span><strong>${customer.redemptions}</strong></div>
                 <div><span>Gasto estimado mínimo</span><strong>${formatCurrency(customer.lifetimeStamps * MIN_PURCHASE)}</strong><small>Estimativa: selos históricos × R$ 40,00</small></div>
             </div></section>
-            <section class="drawer-section"><p class="eyebrow">Próximos passos</p><ul class="recommendation-list">${recommendations.slice(0, 3).map((text) => `<li>${escapeHtml(text)}</li>`).join("")}</ul></section>
             <section class="drawer-section"><p class="eyebrow">Histórico cronológico</p>${timeline.length
                 ? `<ol class="client-timeline">${timeline.map((item) => `<li><span class="timeline-icon" aria-hidden="true">${item.icon}</span><div><strong>${escapeHtml(item.label)}</strong><p>${escapeHtml(item.detail)}</p><time datetime="${escapeHtml(item.date || "")}">${escapeHtml(formatDate(item.date))}</time></div></li>`).join("")}</ol>`
                 : `<div class="empty-state"><strong>Sem atividades registradas</strong><span>Os códigos, resgates e avaliações aparecerão aqui.</span></div>`}</section>
@@ -2818,6 +2831,7 @@
                 state.clientLocationFilter = "all";
                 state.clientRatingFilter = "all";
                 state.clientAgeFilter = "all";
+                state.clientTicketFilter = "all";
                 render();
                 break;
             case "toggle-feedback-list":
@@ -2953,6 +2967,7 @@
             if (filter === "location") state.clientLocationFilter = event.target.value;
             if (filter === "rating") state.clientRatingFilter = event.target.value;
             if (filter === "age") state.clientAgeFilter = event.target.value;
+            if (filter === "ticket") state.clientTicketFilter = event.target.value;
             render({ preserveFocus: event.target });
             return;
         }

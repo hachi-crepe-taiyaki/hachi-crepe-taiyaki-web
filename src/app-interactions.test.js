@@ -252,6 +252,11 @@ describe("local interface interactions", () => {
 
         document.querySelector('[data-admin-tab="clients"]').click();
 
+        const tableHeaders = [...document.querySelectorAll(".client-table th")].map((header) => header.textContent);
+        expect(tableHeaders).toContain("Ticket Médio");
+        expect(tableHeaders).not.toContain("Resgates");
+        expect(document.querySelector(".client-table tbody tr").textContent).toMatch(/R\$\s*\d+,\d{2}/);
+
         const ageFilter = await waitForElement('[data-client-filter="age"]');
         ageFilter.value = "25-34";
         ageFilter.dispatchEvent(new Event("change", { bubbles: true }));
@@ -262,10 +267,35 @@ describe("local interface interactions", () => {
         expect(document.querySelector(".insight-section")).toBeNull();
         expect(document.querySelector("#clients-title").textContent).toBe("Clientes");
 
+        document.querySelector('[data-action="clear-client-filters"]').click();
+        const initialResultCount = Number(document.querySelector(".client-filter-footer [role='status'] strong").textContent);
+        const ticketFilter = document.querySelector('[data-client-filter="ticket"]');
+        expect([...ticketFilter.options].map((option) => option.textContent)).toEqual([
+            "Todos os valores",
+            "Até R$ 50,00",
+            "De R$ 50,01 a R$ 100,00",
+            "De R$ 100,01 a R$ 150,00",
+            "Acima de R$ 150,00"
+        ]);
+        ticketFilter.value = "up-to-50";
+        ticketFilter.dispatchEvent(new Event("change", { bubbles: true }));
+        const filteredResultCount = Number(document.querySelector(".client-filter-footer [role='status'] strong").textContent);
+        expect(filteredResultCount).toBeLessThan(initialResultCount);
+        expect([...document.querySelectorAll(".client-table tbody tr")].every((row) => {
+            const value = Number(row.children[4].textContent.replace(/[^\d,]/g, "").replace(",", "."));
+            return value <= 50;
+        })).toBe(true);
+        document.querySelector('[data-action="clear-client-filters"]').click();
+        expect(document.querySelector('[data-client-filter="ticket"]').value).toBe("all");
+        expect(Number(document.querySelector(".client-filter-footer [role='status'] strong").textContent)).toBe(initialResultCount);
+
         document.querySelector('[data-client-id="9004"][data-action="client-details"]').click();
         const drawer = await waitForElement('[role="dialog"]');
         expect(drawer.textContent).toContain("Idade");
         expect(drawer.textContent).toContain("Data de nascimento");
+        expect(drawer.textContent).toContain("Resgates");
+        expect(drawer.textContent).toContain("Histórico cronológico");
+        expect(drawer.textContent).not.toContain("Próximos passos");
         expect(drawer.textContent).not.toContain("Consentimento LGPD");
     });
 });
