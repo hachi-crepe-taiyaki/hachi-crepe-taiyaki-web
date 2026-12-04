@@ -33,12 +33,20 @@
         registerDraft: loadRegisterDraft(),
         selectedRating: 0,
         selectedCategory: "Todas",
-        selectedPeriod: 7,
+        selectedPeriod: 30,
         selectedRatingFilter: "Todas",
         feedbackSearch: "",
+        feedbackClientFilter: "all",
         showAllFeedback: false,
         showAllLocations: false,
-        adminTab: "overview",
+        adminTab: "performance",
+        kpiPeriod: "7",
+        kpiStartDate: "",
+        kpiEndDate: "",
+        ticketPeriod: "7",
+        ticketStartDate: "",
+        ticketEndDate: "",
+        visitPeriod: "30",
         clientSearch: "",
         clientLoyaltyFilter: "all",
         clientLocationFilter: "all",
@@ -903,82 +911,274 @@
     function dashboardScreen() {
         const dashboard = state.dashboard || { users: [], feedbacks: [], redemptions: [], stampEvents: [] };
         const users = dashboard.users.filter((user) => Number(user.funcao) === 0 && Number(user.statusUsuario) === 1);
-        const periodDays = Number(state.selectedPeriod);
-        const periodFeedbacks = withinSelectedPeriod(dashboard.feedbacks);
-        const periodStamps = withinSelectedPeriod(dashboard.stampEvents || []);
-        const periodRedemptions = withinSelectedPeriod(dashboard.redemptions);
-        const newCustomers = filterByPeriod(users, "criadoEm", periodDays);
-        const previousFeedbacks = filterByPeriod(dashboard.feedbacks, "dataHora", periodDays, 1);
-        const previousStamps = filterByPeriod(dashboard.stampEvents || [], "dataHora", periodDays, 1);
-        const previousRedemptions = filterByPeriod(dashboard.redemptions, "dataHora", periodDays, 1);
-        const previousCustomers = filterByPeriod(users, "criadoEm", periodDays, 1);
-        const average = averageRating(periodFeedbacks);
-        const previousAverage = averageRating(previousFeedbacks);
-        const metrics = [
-            { label: "Avaliação média", value: `${average.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`, note: `${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} no período`, trend: metricTrend(average, previousAverage, periodDays, true) },
-            { label: "Clientes novos", value: newCustomers.length.toLocaleString("pt-BR"), note: periodDays ? `Cadastros nos últimos ${periodDays} dias` : "Cadastros desde o início", trend: metricTrend(newCustomers.length, previousCustomers.length, periodDays) },
-            { label: "Selos emitidos", value: periodStamps.length.toLocaleString("pt-BR"), note: "Compras elegíveis registradas no período", trend: metricTrend(periodStamps.length, previousStamps.length, periodDays) },
-            { label: "Resgates realizados", value: periodRedemptions.length.toLocaleString("pt-BR"), note: "Recompensas trocadas no período", trend: metricTrend(periodRedemptions.length, previousRedemptions.length, periodDays) }
-        ];
         return `${header({ authenticated: true, admin: true })}
-        <main id="main-content" class="page page-wide" role="main">
-            <div class="dashboard-header page-heading">
-                <div><p class="eyebrow">Visão do estabelecimento</p><h1>Painel Administrativo</h1><p>Olá, ${escapeHtml(fullName())}. Acompanhe a fidelidade e a experiência dos clientes.</p></div>
-                <span class="badge">Perfil administrativo</span>
+        <main id="main-content" class="page page-wide admin-page" role="main">
+            <div class="admin-shell">
+                <aside class="admin-sidebar" aria-label="Navegação administrativa">
+                    <div class="admin-sidebar-brand"><img src="assets/HachiLogo.png" alt=""><span><strong>Hachi</strong><small>Administração</small></span></div>
+                    <nav class="admin-sidebar-nav">
+                        ${adminNavButton("performance", "Desempenho", "chart")}
+                        ${adminNavButton("clients", "Clientes", "users")}
+                        ${adminNavButton("feedbacks", "Feedbacks", "message")}
+                    </nav>
+                    <span class="admin-sidebar-foot">Área exclusiva do estabelecimento</span>
+                </aside>
+                <div class="admin-main">
+                    ${state.dashboardLoading ? `<div class="grid grid-4">${Array.from({ length: 4 }, () => `<div class="card stack"><div class="skeleton" style="width:45%"></div><div class="skeleton" style="height:34px"></div><div class="skeleton"></div></div>`).join("")}</div>` : ""}
+                    ${state.dashboardError ? `<div class="alert alert-error" role="alert"><p>${escapeHtml(state.dashboardError)} <button class="btn btn-quiet btn-small" type="button" data-action="refresh-dashboard">Tentar novamente</button></p></div>` : ""}
+                    ${state.adminTab === "clients"
+                        ? clientInsightsScreen(users)
+                        : state.adminTab === "feedbacks"
+                            ? feedbackInsightsScreen(dashboard, users)
+                            : dashboardPerformanceScreen(dashboard, users)}
+                </div>
             </div>
-            <div class="admin-tabs" role="tablist" aria-label="Seções do painel administrativo">
-                <button class="admin-tab" type="button" role="tab" data-admin-tab="overview" aria-selected="${state.adminTab === "overview"}">Visão Geral</button>
-                <button class="admin-tab" type="button" role="tab" data-admin-tab="clients" aria-selected="${state.adminTab === "clients"}">Clientes</button>
-            </div>
-            ${state.adminTab === "clients" ? clientInsightsScreen(users) : dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, metrics })}
         </main>
         ${footer()}`;
     }
 
-    function dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, metrics }) {
+    function adminNavButton(tab, label, icon) {
+        return `<button class="admin-nav-item" type="button" data-admin-tab="${tab}" aria-current="${state.adminTab === tab ? "page" : "false"}">${adminIcon(icon)}<span>${label}</span></button>`;
+    }
+
+    function adminIcon(name) {
+        const paths = {
+            chart: `<path d="M4 19V10m6 9V5m6 14v-7m4 7H2"/>`,
+            users: `<path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m7-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 2.13a4 4 0 0 1 0 7.75"/>`,
+            message: `<path d="M21 15a4 4 0 0 1-4 4H8l-5 3v-7a4 4 0 0 1-1-2.65V7a4 4 0 0 1 4-4h11a4 4 0 0 1 4 4v8Z"/><path d="M7 8h10M7 12h7"/>`
+        };
+        return `<svg class="admin-nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name] || paths.chart}</svg>`;
+    }
+
+    function dashboardPerformanceScreen(dashboard, users) {
+        const kpiRange = adminPeriodRange(state.kpiPeriod, state.kpiStartDate, state.kpiEndDate);
+        const previousRange = previousAdminRange(kpiRange);
+        const periodStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", kpiRange);
+        const previousStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", previousRange);
+        const periodFeedbacks = filterByDateRange(dashboard.feedbacks || [], "dataHora", kpiRange);
+        const previousFeedbacks = filterByDateRange(dashboard.feedbacks || [], "dataHora", previousRange);
+        const totalSold = sumPurchaseValues(periodStamps);
+        const previousTotal = sumPurchaseValues(previousStamps);
+        const averageTicket = averagePurchaseValue(periodStamps);
+        const previousTicket = averagePurchaseValue(previousStamps);
+        const newCustomers = firstStampCustomers(dashboard.stampEvents || [], kpiRange).length;
+        const previousCustomers = firstStampCustomers(dashboard.stampEvents || [], previousRange).length;
+        const satisfied = satisfiedCustomerRate(periodFeedbacks);
+        const previousSatisfied = satisfiedCustomerRate(previousFeedbacks);
+        const metrics = [
+            { label: "Total vendido", value: formatCurrency(totalSold), note: `${periodStamps.length} compra(s) elegível(is)`, trend: percentageTrend(totalSold, previousTotal) },
+            { label: "Ticket médio", value: formatCurrency(averageTicket), note: "Média por compra registrada", trend: percentageTrend(averageTicket, previousTicket) },
+            { label: "Novos clientes", value: newCustomers.toLocaleString("pt-BR"), note: "Primeiro selo registrado no período", trend: metricTrend(newCustomers, previousCustomers, true) },
+            { label: "Clientes satisfeitos", value: `${satisfied.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`, note: "Avaliações com 4 ou 5 estrelas", trend: percentagePointTrend(satisfied, previousSatisfied) }
+        ];
         const locations = locationSummary(users);
-        const visibleLocations = state.showAllLocations ? locations : locations.slice(0, 5);
-        const matchingFeedbacks = filteredFeedbacks(dashboard.feedbacks);
-        const recent = state.showAllFeedback ? matchingFeedbacks : matchingFeedbacks.slice(0, 3);
-        return `<div class="alert alert-warning"><p>Os dados são salvos neste navegador; perfis e interações iniciais são exemplos fictícios.</p></div>
-            ${state.dashboardLoading ? `<div class="grid grid-4">${Array.from({ length: 4 }, () => `<div class="card stack"><div class="skeleton" style="width:45%"></div><div class="skeleton" style="height:34px"></div><div class="skeleton"></div></div>`).join("")}</div>` : ""}
-            ${state.dashboardError ? `<div class="alert alert-error" role="alert"><p>${escapeHtml(state.dashboardError)} <button class="btn btn-quiet btn-small" type="button" data-action="refresh-dashboard">Tentar novamente</button></p></div>` : ""}
-            <div class="filter-row">
-                <h2 class="sr-only">Período dos indicadores</h2>
-                <div class="period-pills" aria-label="Período dos feedbacks">
-                    ${[7, 30, 90, 0].map((days) => `<button class="pill" type="button" data-period="${days}" aria-pressed="${state.selectedPeriod === days}">${days ? `${days} dias` : "Todos"}</button>`).join("")}
-                </div><div class="dashboard-actions"><span class="meta">${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} · ${periodStamps.length} selos · ${periodRedemptions.length} resgates</span><button class="btn btn-secondary btn-small" type="button" data-action="generate-dashboard-report">Gerar relatório</button></div>
+        const ticketRange = adminPeriodRange(state.ticketPeriod, state.ticketStartDate, state.ticketEndDate);
+        const ticketStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", ticketRange);
+        const visitRange = adminPeriodRange(state.visitPeriod);
+        const visitStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", visitRange);
+        return `<section class="admin-section performance-section" aria-labelledby="performance-title">
+            <header class="admin-page-header">
+                <div><p class="eyebrow">Visão do estabelecimento</p><h1 id="performance-title">Desempenho do Estabelecimento</h1><p>Olá, ${escapeHtml(fullName())}. Acompanhe os resultados e os padrões de visita dos clientes.</p></div>
+                <button class="btn btn-dark report-button" type="button" data-action="generate-dashboard-report">${adminIcon("chart")}<span>Gerar relatório</span></button>
+            </header>
+            <div class="admin-notice"><span aria-hidden="true">i</span><p>Os dados desta versão são locais e incluem registros fictícios para prototipação.</p></div>
+            <section class="kpi-toolbar" aria-labelledby="kpi-period-title">
+                <div><span class="toolbar-label" id="kpi-period-title">Período dos indicadores</span><div class="period-pills">
+                    ${[["today", "Hoje"], ["7", "7 dias"], ["30", "30 dias"], ["custom", "Personalizado"]].map(([value, label]) => `<button class="pill" type="button" data-kpi-period="${value}" aria-pressed="${state.kpiPeriod === value}">${label}</button>`).join("")}
+                </div></div>
+                ${state.kpiPeriod === "custom" ? customDateFields("kpi", state.kpiStartDate, state.kpiEndDate) : `<span class="period-caption">${escapeHtml(adminRangeLabel(kpiRange))}</span>`}
             </div>
             <section class="grid grid-4" aria-label="Indicadores">
-                ${metrics.map((metric) => `<article class="card kpi-card"><p class="kpi-label">${escapeHtml(metric.label)}</p><p class="kpi-value">${escapeHtml(metric.value)}</p><p class="kpi-note">${escapeHtml(metric.note)}</p><div class="kpi-trend ${metric.trend.className}" aria-label="${escapeHtml(metric.trend.label)}"><span aria-hidden="true">${metric.trend.icon}</span><span>${escapeHtml(metric.trend.text)}</span></div></article>`).join("")}
+                ${metrics.map((metric) => `<article class="card kpi-card"><div class="kpi-card-heading"><p class="kpi-label">${escapeHtml(metric.label)}</p><span class="info-dot" title="${escapeHtml(metric.note)}" aria-label="${escapeHtml(metric.note)}">i</span></div><p class="kpi-value">${escapeHtml(metric.value)}</p><p class="kpi-note">${escapeHtml(metric.note)}</p><div class="kpi-trend ${metric.trend.className}" aria-label="${escapeHtml(metric.trend.label)}"><span aria-hidden="true">${metric.trend.icon}</span><span>${escapeHtml(metric.trend.text)}</span></div></article>`).join("")}
             </section>
-            <section class="card dashboard-rating-card" aria-labelledby="rating-notes-heading">
-                <div class="dashboard-rating-heading"><div><p class="eyebrow">Experiência do cliente</p><h2 id="rating-notes-heading">Notas das avaliações</h2></div><span class="badge">${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} no período</span></div>
-                ${ratingDistributionMarkup(periodFeedbacks)}
+            <section class="card admin-chart-card ticket-chart-card" aria-labelledby="ticket-chart-title">
+                <div class="chart-card-header"><div><p class="eyebrow">Tendência de consumo</p><h2 id="ticket-chart-title">Ticket médio ao longo do tempo</h2></div><div class="chart-filter">
+                    <label for="ticket-period">Período</label><select id="ticket-period" class="input input-compact" data-chart-filter="ticket">
+                        ${[["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["custom", "Personalizado"]].map(([value, label]) => `<option value="${value}" ${state.ticketPeriod === value ? "selected" : ""}>${label}</option>`).join("")}
+                    </select>
+                </div></div>
+                ${state.ticketPeriod === "custom" ? `<div class="chart-custom-dates">${customDateFields("ticket", state.ticketStartDate, state.ticketEndDate)}</div>` : ""}
+                ${ticketLineChartMarkup(ticketStamps)}
             </section>
-            <div class="dashboard-content">
-                <section class="card stack" aria-labelledby="feedback-heading">
-                    <div class="filter-row"><div><p class="eyebrow">A voz dos clientes</p><h2 id="feedback-heading">Feedbacks recebidos</h2></div><span class="badge">${matchingFeedbacks.length} ${state.selectedRatingFilter === "Todas" ? "no período" : "correspondentes"}</span></div>
-                    <div class="field feedback-search-field"><label for="feedback-search">Pesquisar nos comentários</label><input id="feedback-search" class="input" type="search" data-focus-key="feedback-search" data-feedback-search value="${escapeHtml(state.feedbackSearch)}" placeholder="Digite uma palavra ou trecho do comentário" autocomplete="off"></div>
-                    <div class="rating-filters" aria-label="Filtrar por nota">
-                        ${["Todas", 5, 4, 3, 2, 1].map((rating) => `<button class="pill" type="button" data-rating-filter="${rating}" aria-pressed="${String(state.selectedRatingFilter) === String(rating)}">${rating === "Todas" ? "Todas" : `${rating} estrela(s)`}</button>`).join("")}
-                    </div>
-                    ${recent.length
-                        ? `<div class="feedback-list">${recent.map((item) => feedbackCard(item, users)).join("")}</div>`
-                        : `<div class="empty-state"><strong>${state.feedbackSearch ? "Nenhum comentário encontrado." : "Nenhum feedback registrado neste período."}</strong><span>${state.feedbackSearch ? "Tente outra palavra ou limpe a busca." : "As avaliações enviadas aparecerão aqui."}</span></div>`}
-                    ${matchingFeedbacks.length > 3 ? `<button class="btn btn-quiet btn-small list-toggle" type="button" data-focus-key="feedback-list-toggle" data-action="toggle-feedback-list">${state.showAllFeedback ? "Mostrar menos" : `Mostrar todos (${matchingFeedbacks.length})`}</button>` : ""}
+            <div class="performance-grid">
+                <section class="card admin-chart-card" aria-labelledby="location-chart-title">
+                    <div class="chart-card-header"><div><p class="eyebrow">Base de clientes</p><h2 id="location-chart-title">Origem dos Clientes</h2></div><span class="badge">Top 5</span></div>
+                    ${locationBarChartMarkup(locations.slice(0, 5))}
                 </section>
-                <aside class="stack">
-                    <section class="card">
-                        <p class="eyebrow">Perfil dos clientes</p>
-                        <h2>Distribuição por cidade e região</h2>
-                        ${locations.length
-                            ? `<div class="location-list">${visibleLocations.map((item) => `<div class="location-row"><div class="location-label"><span>${escapeHtml(item.name)}</span><strong>${item.percent}%</strong></div><div class="location-track" role="img" aria-label="${escapeHtml(item.name)}: ${item.percent}%"><div class="location-fill" style="width:${item.percent}%"></div></div><span class="meta">${item.count} cliente(s)</span></div>`).join("")}</div>${locations.length > 5 ? `<button class="btn btn-quiet btn-small list-toggle" type="button" data-focus-key="location-list-toggle" data-action="toggle-location-list">${state.showAllLocations ? "Mostrar menos" : `Mostrar todos (${locations.length})`}</button>` : ""}`
-                            : `<p class="muted">Ainda não há localização disponível nos cadastros.</p>`}
-                    </section>
-                </aside>
+                <section class="card admin-chart-card heatmap-card" aria-labelledby="visit-chart-title">
+                    <div class="chart-card-header"><div><p class="eyebrow">Fluxo do estabelecimento</p><h2 id="visit-chart-title">Frequência de Visitas</h2></div><div class="chart-filter"><label for="visit-period">Período</label><select id="visit-period" class="input input-compact" data-chart-filter="visits">
+                        ${[["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["90", "Últimos 90 dias"]].map(([value, label]) => `<option value="${value}" ${state.visitPeriod === value ? "selected" : ""}>${label}</option>`).join("")}
+                    </select></div></div>
+                    ${visitHeatmapMarkup(visitStamps)}
+                </section>
             </div>
+        </section>`;
+    }
+
+    function startOfLocalDay(value = new Date()) {
+        const date = new Date(value);
+        date.setHours(0, 0, 0, 0);
+        return date;
+    }
+
+    function adminPeriodRange(preset, startDate = "", endDate = "") {
+        const now = new Date();
+        if (preset === "today") {
+            const start = startOfLocalDay(now);
+            const end = new Date(start);
+            end.setDate(end.getDate() + 1);
+            return { start, end, preset };
+        }
+        if (preset === "custom" && startDate && endDate) {
+            const start = startOfLocalDay(`${startDate}T12:00:00`);
+            const end = startOfLocalDay(`${endDate}T12:00:00`);
+            end.setDate(end.getDate() + 1);
+            if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && start < end) return { start, end, preset };
+        }
+        const days = Math.max(1, Number(preset) || 7);
+        const end = now;
+        const start = new Date(end);
+        start.setDate(start.getDate() - days);
+        return { start, end, preset: String(days) };
+    }
+
+    function previousAdminRange(range) {
+        const duration = Math.max(1, range.end.getTime() - range.start.getTime());
+        return {
+            start: new Date(range.start.getTime() - duration),
+            end: new Date(range.start.getTime()),
+            preset: "previous"
+        };
+    }
+
+    function filterByDateRange(items, dateField, range) {
+        return items.filter((item) => {
+            const date = new Date(item?.[dateField]);
+            return !Number.isNaN(date.getTime()) && date >= range.start && date < range.end;
+        });
+    }
+
+    function adminRangeLabel(range) {
+        const format = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" });
+        const inclusiveEnd = new Date(range.end);
+        inclusiveEnd.setMilliseconds(inclusiveEnd.getMilliseconds() - 1);
+        return `${format.format(range.start)} a ${format.format(inclusiveEnd)}`;
+    }
+
+    function customDateFields(prefix, startDate, endDate) {
+        return `<div class="custom-date-fields" aria-label="Período personalizado">
+            <label>Data inicial<input class="input input-compact" type="date" data-admin-date="${prefix}-start" value="${escapeHtml(startDate)}"></label>
+            <label>Data final<input class="input input-compact" type="date" data-admin-date="${prefix}-end" value="${escapeHtml(endDate)}"></label>
         </div>`;
+    }
+
+    function sumPurchaseValues(stamps) {
+        return stamps.reduce((total, item) => total + Math.max(0, Number(item.valorCompra) || 0), 0);
+    }
+
+    function averagePurchaseValue(stamps) {
+        const values = stamps.map((item) => Number(item.valorCompra)).filter((value) => Number.isFinite(value) && value >= 0);
+        return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+    }
+
+    function firstStampCustomers(stamps, range) {
+        const firstByCustomer = new Map();
+        stamps.forEach((item) => {
+            const date = new Date(item.dataHora);
+            if (Number.isNaN(date.getTime())) return;
+            const id = Number(item.idUsuario);
+            if (!firstByCustomer.has(id) || date < firstByCustomer.get(id)) firstByCustomer.set(id, date);
+        });
+        return [...firstByCustomer.entries()].filter(([, date]) => date >= range.start && date < range.end).map(([id]) => id);
+    }
+
+    function satisfiedCustomerRate(feedbacks) {
+        if (!feedbacks.length) return 0;
+        const satisfiedCustomers = new Set(feedbacks.filter((item) => Number(item.nota) >= 4).map((item) => Number(item.idUsuario)));
+        const evaluatedCustomers = new Set(feedbacks.map((item) => Number(item.idUsuario)));
+        return evaluatedCustomers.size ? (satisfiedCustomers.size / evaluatedCustomers.size) * 100 : 0;
+    }
+
+    function percentageTrend(current, previous) {
+        if (!previous && !current) return { icon: "→", text: "Sem variação vs. período anterior", className: "is-neutral", label: "Sem variação em relação ao período anterior" };
+        if (!previous) return { icon: "↑", text: "Novo no período selecionado", className: "is-positive", label: "Resultado novo no período selecionado" };
+        const variation = ((current - previous) / previous) * 100;
+        const improved = variation >= 0;
+        const text = `${variation > 0 ? "+" : ""}${variation.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% vs. período anterior`;
+        return { icon: improved ? "↑" : "↓", text, className: improved ? "is-positive" : "is-negative", label: text };
+    }
+
+    function percentagePointTrend(current, previous) {
+        const difference = current - previous;
+        if (!difference) return { icon: "→", text: "Sem variação vs. período anterior", className: "is-neutral", label: "Sem variação em relação ao período anterior" };
+        const text = `${difference > 0 ? "+" : ""}${difference.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} p.p. vs. período anterior`;
+        return { icon: difference > 0 ? "↑" : "↓", text, className: difference > 0 ? "is-positive" : "is-negative", label: text };
+    }
+
+    function ticketLineChartMarkup(stamps) {
+        const grouped = new Map();
+        stamps.forEach((item) => {
+            const date = new Date(item.dataHora);
+            const value = Number(item.valorCompra);
+            if (Number.isNaN(date.getTime()) || !Number.isFinite(value)) return;
+            const key = date.toISOString().slice(0, 10);
+            const values = grouped.get(key) || [];
+            values.push(value);
+            grouped.set(key, values);
+        });
+        const points = [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, values]) => ({
+            date,
+            value: values.reduce((sum, value) => sum + value, 0) / values.length
+        }));
+        if (!points.length) return `<div class="chart-empty"><strong>Sem compras no período</strong><span>Selecione outro intervalo para visualizar a tendência.</span></div>`;
+        const width = 760;
+        const height = 250;
+        const pad = { top: 24, right: 24, bottom: 48, left: 58 };
+        const max = Math.max(10, ...points.map((point) => point.value));
+        const x = (index) => pad.left + (points.length === 1 ? (width - pad.left - pad.right) / 2 : index * (width - pad.left - pad.right) / (points.length - 1));
+        const y = (value) => pad.top + (height - pad.top - pad.bottom) * (1 - value / max);
+        const path = points.map((point, index) => `${index ? "L" : "M"} ${x(index).toFixed(1)} ${y(point.value).toFixed(1)}`).join(" ");
+        const labelStep = Math.max(1, Math.ceil(points.length / 6));
+        const grid = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+            const value = max * (1 - ratio);
+            const lineY = pad.top + ratio * (height - pad.top - pad.bottom);
+            return `<line x1="${pad.left}" y1="${lineY}" x2="${width - pad.right}" y2="${lineY}" class="chart-grid-line"/><text x="${pad.left - 10}" y="${lineY + 4}" text-anchor="end" class="chart-axis-label">${Math.round(value)}</text>`;
+        }).join("");
+        const pointMarkup = points.map((point, index) => {
+            const showLabel = index % labelStep === 0 || index === points.length - 1;
+            return `<g><circle cx="${x(index)}" cy="${y(point.value)}" r="5" class="chart-point"><title>${formatDate(point.date)}: ${formatCurrency(point.value)}</title></circle>${showLabel ? `<text x="${x(index)}" y="${height - 16}" text-anchor="middle" class="chart-axis-label">${escapeHtml(formatDate(point.date).slice(0, 5))}</text>` : ""}</g>`;
+        }).join("");
+        return `<div class="line-chart" role="img" aria-label="Evolução do ticket médio por data"><svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">${grid}<path d="${path}" class="chart-line"/>${pointMarkup}</svg></div>`;
+    }
+
+    function locationBarChartMarkup(locations) {
+        if (!locations.length) return `<div class="chart-empty"><strong>Sem localidades cadastradas</strong><span>As regiões aparecerão quando houver clientes.</span></div>`;
+        const maximum = Math.max(...locations.map((item) => item.percent), 1);
+        return `<div class="location-bars" role="img" aria-label="Cinco principais localidades de origem dos clientes">${locations.map((item) => `<div class="location-bar-row"><span class="location-bar-name">${escapeHtml(item.name)}</span><div class="location-bar-track"><span style="width:${(item.percent / maximum) * 100}%"></span></div><strong>${item.percent}%</strong><small>${item.count} cliente(s)</small></div>`).join("")}</div>`;
+    }
+
+    function visitHeatmapMarkup(stamps) {
+        const days = [
+            { label: "Seg", day: 1 }, { label: "Ter", day: 2 }, { label: "Qua", day: 3 },
+            { label: "Qui", day: 4 }, { label: "Sex", day: 5 }, { label: "Sáb", day: 6 }, { label: "Dom", day: 0 }
+        ];
+        const slots = ["11h–13h", "13h–15h", "15h–17h", "17h–19h"];
+        const counts = new Map(days.flatMap(({ day }) => slots.map((_, slot) => [`${day}-${slot}`, 0])));
+        stamps.forEach((item, index) => {
+            const date = new Date(item.dataHora);
+            if (Number.isNaN(date.getTime())) return;
+            const hour = date.getHours();
+            const slot = hour >= 11 && hour < 19 ? Math.min(3, Math.floor((hour - 11) / 2)) : Math.abs(Number(item.idUsuario || 0) + index) % 4;
+            const key = `${date.getDay()}-${slot}`;
+            counts.set(key, (counts.get(key) || 0) + 1);
+        });
+        const maximum = Math.max(1, ...counts.values());
+        const cells = days.map(({ label, day }) => `<span class="heatmap-day">${label}</span>${slots.map((slotLabel, slot) => {
+            const count = counts.get(`${day}-${slot}`) || 0;
+            const level = count ? Math.max(1, Math.ceil((count / maximum) * 4)) : 0;
+            return `<span class="heatmap-cell heat-${level}" title="${label}, ${slotLabel}: ${count} visita(s)" aria-label="${label}, ${slotLabel}: ${count} visita(s)"></span>`;
+        }).join("")}`).join("");
+        return `<div class="heatmap-wrap"><div class="heatmap" role="img" aria-label="Intensidade de visitas por dia e horário"><span></span>${slots.map((slot) => `<span class="heatmap-slot">${slot}</span>`).join("")}${cells}</div><div class="heatmap-legend"><span>Menor movimento</span>${[0, 1, 2, 3, 4].map((level) => `<span class="heatmap-cell heat-${level}" aria-hidden="true"></span>`).join("")}<span>Maior movimento</span></div></div>`;
     }
 
     function clientProfiles(users) {
@@ -1001,6 +1201,8 @@
                 balance,
                 age: calculateAge(user.dtNasc),
                 lifetimeStamps,
+                visits: userStamps.length,
+                averageTicket: averagePurchaseValue(userStamps),
                 redemptions: userRedemptions.length,
                 feedbacks: orderedFeedbacks,
                 latestFeedback: orderedFeedbacks[0] || null,
@@ -1096,8 +1298,8 @@
             ["35-44", "35 a 44 anos"],
             ["45-plus", "45+ anos"]
         ];
-        return `<section class="client-insights" aria-labelledby="clients-title">
-            <div class="clients-heading"><div><p class="eyebrow">Relacionamento com clientes</p><h2 id="clients-title">Clientes</h2><p class="muted">Combine filtros para encontrar clientes na base.</p></div><span class="badge">${users.length} clientes na base</span></div>
+        return `<section class="client-insights admin-section" aria-labelledby="clients-title">
+            <header class="admin-page-header clients-heading"><div><p class="eyebrow">Relacionamento com clientes</p><h1 id="clients-title">Perfil do Cliente</h1><p>Olá, ${escapeHtml(fullName())}. Combine filtros para analisar hábitos e encontrar clientes.</p></div><span class="badge">${users.length} clientes na base</span></header>
             <div class="client-filters card">
                 <div class="field client-search-field"><label for="client-search">Buscar cliente</label><input id="client-search" class="input" type="search" data-focus-key="client-search" data-client-search value="${escapeHtml(state.clientSearch)}" placeholder="Nome, e-mail ou telefone" autocomplete="off"></div>
                 <div class="field"><label for="client-loyalty-filter">Fidelidade</label><select id="client-loyalty-filter" class="input" data-focus-key="client-loyalty" data-client-filter="loyalty">${loyaltyOptions.map(([value, label]) => `<option value="${value}" ${state.clientLoyaltyFilter === value ? "selected" : ""}>${label}</option>`).join("")}</select></div>
@@ -1106,26 +1308,55 @@
                 <div class="field"><label for="client-age-filter">Faixa etária</label><select id="client-age-filter" class="input" data-focus-key="client-age" data-client-filter="age">${ageOptions.map(([value, label]) => `<option value="${value}" ${state.clientAgeFilter === value ? "selected" : ""}>${label}</option>`).join("")}</select></div>
                 <div class="client-filter-footer"><span role="status">Mostrando <strong>${filtered.length}</strong> de <strong>${users.length}</strong> clientes encontrados</span><button class="btn btn-quiet btn-small" type="button" data-action="clear-client-filters">Limpar filtros</button></div>
             </div>
-            <section class="client-list-section" aria-labelledby="client-list-title"><div class="section-heading"><div><p class="eyebrow">Base de relacionamento</p><h3 id="client-list-title">Clientes encontrados</h3></div></div>
-                ${filtered.length ? `<div class="data-table-wrap client-table-wrap"><table class="data-table client-table"><thead><tr><th>Cliente</th><th>Idade</th><th>Cidade / região</th><th>Progresso de selos</th><th>Resgates</th><th>Última avaliação</th><th></th></tr></thead><tbody>${filtered.map((customer) => clientTableRow(customer)).join("")}</tbody></table></div>` : `<div class="empty-state card"><strong>Nenhum cliente corresponde aos filtros.</strong><span>Altere a busca ou limpe os filtros para ver a base completa.</span></div>`}
+            <section class="client-list-section" aria-labelledby="client-list-title"><div class="section-heading"><div><p class="eyebrow">Base de relacionamento</p><h2 id="client-list-title">Clientes encontrados</h2></div></div>
+                ${filtered.length ? `<div class="data-table-wrap client-table-wrap"><table class="data-table client-table"><thead><tr><th>Cliente</th><th>Idade</th><th>Telefone</th><th>Ticket médio</th><th>Região</th><th>Visitas</th><th>Progresso dos selos</th><th>Resgates</th><th>Última avaliação</th><th><span class="sr-only">Detalhes</span></th></tr></thead><tbody>${filtered.map((customer) => clientTableRow(customer)).join("")}</tbody></table></div>` : `<div class="empty-state card"><strong>Nenhum cliente corresponde aos filtros.</strong><span>Altere a busca ou limpe os filtros para ver a base completa.</span></div>`}
             </section>
         </section>`;
     }
 
     function clientTableRow(customer) {
-        const { user, balance, redemptions, latestFeedback, rating, age } = customer;
+        const { user, balance, redemptions, latestFeedback, age, visits, averageTicket } = customer;
         const loyaltyClass = `loyalty-status-${customerLoyaltyStatus(balance)}`;
         const ratingText = latestFeedback ? `${latestFeedback.nota}/5 ★` : "Sem avaliação";
         const progress = Math.min(100, (balance / STAMPS_FOR_REWARD) * 100);
         return `<tr>
             <td><strong>${escapeHtml(user.nome)}</strong><span class="table-subtext">${escapeHtml(user.email || "")}</span></td>
             <td>${age === null ? "Não informado" : `${age} anos`}</td>
-            <td>${escapeHtml([user.cidade, user.regiao].filter(Boolean).join(" · ") || "Não informado")}</td>
+            <td>${escapeHtml(user.telefone ? formatPhone(user.telefone) : "Não informado")}</td>
+            <td>${formatCurrency(averageTicket)}</td>
+            <td>${escapeHtml(user.regiao || user.cidade || "Não informado")}</td>
+            <td>${visits}</td>
             <td><span class="loyalty-status ${loyaltyClass}">${balance}/${STAMPS_FOR_REWARD}</span><div class="client-progress" role="img" aria-label="${balance} de 12 selos"><span style="width:${progress}%"></span></div></td>
             <td>${redemptions}</td>
             <td><span class="${latestFeedback && Number(latestFeedback.nota) <= 2 ? "rating-detractor" : ""}">${ratingText}</span></td>
-            <td><button class="btn btn-secondary btn-small" type="button" data-action="client-details" data-client-id="${escapeHtml(user.idUsuario)}">Ver detalhes</button></td>
+            <td><button class="table-detail-button" type="button" data-action="client-details" data-client-id="${escapeHtml(user.idUsuario)}" aria-label="Ver detalhes de ${escapeHtml(user.nome)}">›</button></td>
         </tr>`;
+    }
+
+    function feedbackInsightsScreen(dashboard, users) {
+        const periodFeedbacks = filterByPeriod(dashboard.feedbacks || [], "dataHora", Number(state.selectedPeriod));
+        const matchingFeedbacks = filteredFeedbacks(dashboard.feedbacks || [], users);
+        const visibleFeedbacks = state.showAllFeedback ? matchingFeedbacks : matchingFeedbacks.slice(0, 3);
+        return `<section class="feedback-insights admin-section" aria-labelledby="feedback-title">
+            <header class="admin-page-header"><div><p class="eyebrow">Voz dos clientes</p><h1 id="feedback-title">Feedbacks</h1><p>Olá, ${escapeHtml(fullName())}. Confira os comentários e as avaliações recebidas.</p></div><span class="badge">${periodFeedbacks.length} no período</span></header>
+            <section class="card feedback-rating-panel" aria-labelledby="rating-notes-heading">
+                <div class="dashboard-rating-heading"><div><p class="eyebrow">Indicadores das avaliações</p><h2 id="rating-notes-heading">Notas das Avaliações</h2></div></div>
+                ${ratingDistributionMarkup(periodFeedbacks)}
+            </section>
+            <section class="card feedback-panel" aria-labelledby="feedback-panel-title">
+                <div class="feedback-panel-heading"><div><p class="eyebrow">Consulta de comentários</p><h2 id="feedback-panel-title">Pesquisar nos comentários</h2></div><span class="badge">${matchingFeedbacks.length} resultado(s)</span></div>
+                <div class="field feedback-search-field"><label for="feedback-search">Palavra-chave ou cliente</label><input id="feedback-search" class="input" type="search" data-focus-key="feedback-search" data-feedback-search value="${escapeHtml(state.feedbackSearch)}" placeholder="Buscar por palavras-chave ou nome do cliente" autocomplete="off"></div>
+                <div class="feedback-filter-grid">
+                    <div class="field"><label for="feedback-rating-filter">Nota da avaliação</label><select id="feedback-rating-filter" class="input" data-feedback-filter="rating">${["Todas", 5, 4, 3, 2, 1].map((rating) => `<option value="${rating}" ${String(state.selectedRatingFilter) === String(rating) ? "selected" : ""}>${rating === "Todas" ? "Todas as notas" : `${rating} estrela${rating === 1 ? "" : "s"}`}</option>`).join("")}</select></div>
+                    <div class="field"><label for="feedback-client-filter">Cliente</label><select id="feedback-client-filter" class="input" data-feedback-filter="client"><option value="all">Todos os clientes</option>${users.map((user) => `<option value="${user.idUsuario}" ${String(state.feedbackClientFilter) === String(user.idUsuario) ? "selected" : ""}>${escapeHtml(user.nome)}</option>`).join("")}</select></div>
+                    <div class="field"><label for="feedback-period-filter">Período</label><select id="feedback-period-filter" class="input" data-feedback-filter="period">${[[7, "Últimos 7 dias"], [30, "Últimos 30 dias"], [90, "Últimos 90 dias"], [0, "Todo o histórico"]].map(([value, label]) => `<option value="${value}" ${Number(state.selectedPeriod) === value ? "selected" : ""}>${label}</option>`).join("")}</select></div>
+                </div>
+                ${visibleFeedbacks.length
+                    ? `<div class="feedback-list">${visibleFeedbacks.map((item) => feedbackCard(item, users)).join("")}</div>`
+                    : `<div class="empty-state"><strong>Nenhum feedback encontrado.</strong><span>Ajuste a pesquisa ou os filtros para consultar outros comentários.</span></div>`}
+                ${matchingFeedbacks.length > 3 ? `<button class="btn btn-quiet btn-small list-toggle" type="button" data-focus-key="feedback-list-toggle" data-action="toggle-feedback-list">${state.showAllFeedback ? "Mostrar menos" : `Mostrar todos (${matchingFeedbacks.length})`}</button>` : ""}
+            </section>
+        </section>`;
     }
 
     function feedbackCard(item, users) {
@@ -1141,16 +1372,19 @@
         </article>`;
     }
 
-    function filteredFeedbacks(feedbacks) {
+    function filteredFeedbacks(feedbacks, users = []) {
         const periodIds = new Set(withinSelectedPeriod(feedbacks));
         const query = normalizeText(state.feedbackSearch);
         return feedbacks
             .filter((item) => {
+                const user = users.find((entry) => Number(entry.idUsuario) === Number(item.idUsuario));
                 const matchesPeriod = periodIds.has(item);
                 const matchesRating = state.selectedRatingFilter === "Todas" ||
                     Number(item.nota) === Number(state.selectedRatingFilter);
-                const matchesSearch = !query || normalizeText(item.comentario || "").includes(query);
-                return matchesPeriod && matchesRating && matchesSearch;
+                const matchesClient = state.feedbackClientFilter === "all" ||
+                    Number(item.idUsuario) === Number(state.feedbackClientFilter);
+                const matchesSearch = !query || normalizeText(`${item.comentario || ""} ${user?.nome || ""}`).includes(query);
+                return matchesPeriod && matchesRating && matchesClient && matchesSearch;
             })
             .sort((a, b) => new Date(b.dataHora) - new Date(a.dataHora));
     }
@@ -1197,45 +1431,48 @@
         return { icon, text: delta, className, label };
     }
 
-    function generateDashboardReport() {
+    function dashboardReportData() {
         const dashboard = state.dashboard;
-        if (!dashboard) {
+        if (!dashboard) return null;
+        const range = adminPeriodRange(state.kpiPeriod, state.kpiStartDate, state.kpiEndDate);
+        const customers = (dashboard.users || []).filter((user) => Number(user.funcao) === 0 && Number(user.statusUsuario) === 1);
+        const periodStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", range);
+        const periodFeedbacks = filterByDateRange(dashboard.feedbacks || [], "dataHora", range);
+        return {
+            range,
+            customers,
+            totalSold: sumPurchaseValues(periodStamps),
+            averageTicket: averagePurchaseValue(periodStamps),
+            newCustomers: firstStampCustomers(dashboard.stampEvents || [], range).length,
+            satisfied: satisfiedCustomerRate(periodFeedbacks),
+            locations: locationSummary(customers).slice(0, 5)
+        };
+    }
+
+    function generateDashboardReport(format = "csv") {
+        const report = dashboardReportData();
+        if (!report) {
             showToast("Os dados do painel ainda não foram carregados. Tente novamente.", "error");
+            return;
+        }
+        if (format === "pdf") {
+            generatePrintableReport(report);
             return;
         }
         if (typeof URL.createObjectURL !== "function") {
             showToast("Este navegador não permite baixar o relatório.", "error");
             return;
         }
-
-        const days = Number(state.selectedPeriod);
-        const customers = (dashboard.users || []).filter((user) => Number(user.funcao) === 0 && Number(user.statusUsuario) === 1);
-        const periodFeedbacks = withinSelectedPeriod(dashboard.feedbacks || []);
-        const periodStamps = filterByPeriod(dashboard.stampEvents || [], "dataHora", days);
-        const periodRedemptions = filterByPeriod(dashboard.redemptions || [], "dataHora", days);
-        const periodCustomers = filterByPeriod(customers, "criadoEm", days);
-        const previousFeedbacks = filterByPeriod(dashboard.feedbacks || [], "dataHora", days, 1);
-        const previousStamps = filterByPeriod(dashboard.stampEvents || [], "dataHora", days, 1);
-        const previousRedemptions = filterByPeriod(dashboard.redemptions || [], "dataHora", days, 1);
-        const previousCustomers = filterByPeriod(customers, "criadoEm", days, 1);
-        const average = averageRating(periodFeedbacks);
-        const previousAverage = averageRating(previousFeedbacks);
-        const periodLabel = days ? `Últimos ${days} dias` : "Todos os períodos";
         const rows = [
-            ["Relatório Hachi Conecta", "Período", periodLabel, ""],
-            ["Indicadores", "Avaliação média", average.toFixed(1), metricTrend(average, previousAverage, days, true).label],
-            ["Indicadores", "Clientes novos", periodCustomers.length, metricTrend(periodCustomers.length, previousCustomers.length, days).label],
-            ["Indicadores", "Selos emitidos", periodStamps.length, metricTrend(periodStamps.length, previousStamps.length, days).label],
-            ["Indicadores", "Resgates realizados", periodRedemptions.length, metricTrend(periodRedemptions.length, previousRedemptions.length, days).label],
+            ["Relatório Hachi Conecta", "Período", adminRangeLabel(report.range), ""],
+            ["Indicadores", "Total vendido", formatCurrency(report.totalSold), ""],
+            ["Indicadores", "Ticket médio", formatCurrency(report.averageTicket), ""],
+            ["Indicadores", "Novos clientes", report.newCustomers, "Primeiro selo no período"],
+            ["Indicadores", "Clientes satisfeitos", `${report.satisfied.toFixed(0)}%`, "Avaliações com 4 ou 5 estrelas"],
             [],
-            ["Feedbacks", "Data", "Nota", "Comentário"]
+            ["Origem dos clientes", "Localidade", "Clientes", "Participação"]
         ];
-        filteredFeedbacks(dashboard.feedbacks || []).forEach((item) => {
-            const user = customers.find((entry) => Number(entry.idUsuario) === Number(item.idUsuario));
-            rows.push(["Feedbacks", formatDate(item.dataHora), `${item.nota}/5`, `${user?.nome || "Cliente"}: ${item.comentario || ""}`]);
-        });
-        rows.push([], ["Distribuição por cidade e região", "Clientes", "Participação", ""]);
-        locationSummary(customers).forEach((item) => rows.push(["Localização", item.name, item.count, `${item.percent}%`]));
+        report.locations.forEach((item) => rows.push(["Localização", item.name, item.count, `${item.percent}%`]));
 
         const csv = ["Seção;Item;Valor;Detalhes", ...rows.map((row) => row.map(csvCell).join(";"))].join("\r\n");
         const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
@@ -1246,6 +1483,27 @@
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 0);
         showToast("Relatório CSV gerado com os filtros atuais.", "success");
+    }
+
+    function generatePrintableReport(report) {
+        const reportWindow = window.open("", "_blank");
+        if (!reportWindow) {
+            showToast("Permita pop-ups para abrir o relatório em PDF.", "error");
+            return;
+        }
+        const locationRows = report.locations.map((item) => `<tr><td>${escapeHtml(item.name)}</td><td>${item.count}</td><td>${item.percent}%</td></tr>`).join("");
+        reportWindow.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório Hachi</title><style>
+            body{font-family:Arial,sans-serif;color:#2b211c;margin:40px}header{border-bottom:3px solid #5c2a16;padding-bottom:18px;margin-bottom:28px}
+            h1,h2{color:#5c2a16}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.metric{border:1px solid #d8c9bc;border-radius:12px;padding:18px}
+            .metric span{display:block;color:#66574f;font-size:13px}.metric strong{display:block;margin-top:8px;font-size:24px}table{width:100%;border-collapse:collapse;margin-top:14px}
+            th,td{padding:10px;border-bottom:1px solid #e8ded4;text-align:left}@media print{body{margin:20px}.no-print{display:none}}
+        </style></head><body><header><h1>Relatório de Desempenho — Hachi Conecta</h1><p>Período: ${escapeHtml(adminRangeLabel(report.range))}</p></header>
+        <section class="grid"><div class="metric"><span>Total vendido</span><strong>${escapeHtml(formatCurrency(report.totalSold))}</strong></div><div class="metric"><span>Ticket médio</span><strong>${escapeHtml(formatCurrency(report.averageTicket))}</strong></div><div class="metric"><span>Novos clientes</span><strong>${report.newCustomers}</strong></div><div class="metric"><span>Clientes satisfeitos</span><strong>${report.satisfied.toFixed(0)}%</strong></div></section>
+        <h2>Principais origens dos clientes</h2><table><thead><tr><th>Localidade</th><th>Clientes</th><th>Participação</th></tr></thead><tbody>${locationRows}</tbody></table>
+        <p class="no-print">Na janela de impressão, selecione “Salvar como PDF”.</p><script>window.addEventListener("load",()=>window.print())<\/script></body></html>`);
+        reportWindow.document.close();
+        closeModal();
+        showToast("Relatório preparado para salvar como PDF.", "success");
     }
 
     function csvCell(value) {
@@ -1566,6 +1824,16 @@
             return modalShell("Enviar feedback", content, { size: "modal-medium" });
         }
 
+        if (modal.type === "report-options") {
+            const range = adminPeriodRange(state.kpiPeriod, state.kpiStartDate, state.kpiEndDate);
+            const content = `<p class="modal-copy">Escolha o formato do relatório resumido para o período de <strong>${escapeHtml(adminRangeLabel(range))}</strong>.</p>
+                <div class="report-format-grid">
+                    <button class="report-format-card" type="button" data-action="export-dashboard-report" data-format="pdf"><strong>PDF</strong><span>Abre uma versão pronta para imprimir ou salvar como PDF.</span></button>
+                    <button class="report-format-card" type="button" data-action="export-dashboard-report" data-format="csv"><strong>CSV</strong><span>Baixa os principais indicadores e localidades em planilha.</span></button>
+                </div>`;
+            return modalShell("Gerar relatório", content, { size: "modal-medium" });
+        }
+
         if (modal.type === "edit-profile") {
             const user = state.user || {};
             const nameParts = String(user.nome || "").split(/\s+/);
@@ -1668,11 +1936,13 @@
                 steps: ["Use a busca para filtrar por nome, categoria ou descrição.", "Selecione uma categoria; as setas percorrem a lista horizontal.", "Ver detalhes abre uma descrição completa, preço e elegibilidade para cortesia.", "Itens elegíveis para resgate estão identificados nos cartões."]
             },
             dashboard: {
-                title: state.adminTab === "clients" ? "Clientes" : "Painel administrativo",
-                intro: state.adminTab === "clients" ? "Filtre a base e abra os detalhes dos clientes para explorar o segmento." : "Acompanhe o período, a experiência dos clientes e os resultados do programa.",
+                title: state.adminTab === "clients" ? "Perfil do Cliente" : state.adminTab === "feedbacks" ? "Feedbacks" : "Desempenho do Estabelecimento",
+                intro: "Use a navegação lateral para consultar desempenho, perfis de clientes e avaliações.",
                 steps: state.adminTab === "clients"
-                    ? ["Combine busca, fidelidade, região, avaliação e faixa etária.", "Ver detalhes abre o cadastro, o histórico e recomendações individuais.", "Limpar filtros volta a exibir toda a base."]
-                    : ["Escolha 7, 30, 90 dias ou Todos para atualizar os indicadores.", "As setas comparam KPIs com o período anterior de mesma duração.", "Pesquise palavras nos comentários e filtre as notas por estrelas.", "Mostrar todos expande feedbacks e regiões; Gerar relatório baixa um CSV."]
+                    ? ["Combine busca, fidelidade, região, avaliação e faixa etária.", "Selecione a seta de uma linha para abrir o cadastro e o histórico individual.", "Limpar filtros volta a exibir toda a base."]
+                    : state.adminTab === "feedbacks"
+                        ? ["Pesquise palavras nos comentários ou nomes de clientes.", "Combine os filtros de nota, cliente e período.", "Mostrar todos expande a lista completa de avaliações."]
+                        : ["O período principal altera somente os quatro KPIs.", "Ticket médio e frequência de visitas possuem filtros independentes.", "Gerar relatório oferece as opções PDF e CSV."]
             },
             attendant: {
                 title: "Novo registro",
@@ -2411,7 +2681,7 @@
     }
 
     function handleClick(event) {
-        const target = event.target.closest("[data-route], [data-action], [data-demo-role], [data-category], [data-period], [data-rating-filter], [data-rating], [data-admin-tab]");
+        const target = event.target.closest("[data-route], [data-action], [data-demo-role], [data-category], [data-period], [data-kpi-period], [data-rating-filter], [data-rating], [data-admin-tab]");
         if (!target) return;
 
         if (target.dataset.route) {
@@ -2424,9 +2694,14 @@
             return;
         }
         if (target.dataset.adminTab) {
-            state.adminTab = target.dataset.adminTab === "clients" ? "clients" : "overview";
+            state.adminTab = ["performance", "clients", "feedbacks"].includes(target.dataset.adminTab) ? target.dataset.adminTab : "performance";
             if (state.screen !== "dashboard") navigateRoute("dashboard");
             else render();
+            return;
+        }
+        if (target.dataset.kpiPeriod) {
+            state.kpiPeriod = target.dataset.kpiPeriod;
+            render();
             return;
         }
         if (target.dataset.category) {
@@ -2517,7 +2792,11 @@
                 render({ preserveFocus: target });
                 break;
             case "generate-dashboard-report":
-                generateDashboardReport();
+                openModal("report-options");
+                break;
+            case "export-dashboard-report":
+                generateDashboardReport(target.dataset.format || "csv");
+                if (target.dataset.format !== "pdf") closeModal();
                 break;
             case "scan-code":
                 openModal("scan");
@@ -2642,6 +2921,33 @@
             if (filter === "rating") state.clientRatingFilter = event.target.value;
             if (filter === "age") state.clientAgeFilter = event.target.value;
             render({ preserveFocus: event.target });
+            return;
+        }
+        if (event.target.matches("[data-chart-filter]")) {
+            if (event.target.dataset.chartFilter === "ticket") state.ticketPeriod = event.target.value;
+            if (event.target.dataset.chartFilter === "visits") state.visitPeriod = event.target.value;
+            render();
+            return;
+        }
+        if (event.target.matches("[data-admin-date]")) {
+            const fields = {
+                "kpi-start": "kpiStartDate",
+                "kpi-end": "kpiEndDate",
+                "ticket-start": "ticketStartDate",
+                "ticket-end": "ticketEndDate"
+            };
+            const field = fields[event.target.dataset.adminDate];
+            if (field) state[field] = event.target.value;
+            render({ preserveFocus: event.target });
+            return;
+        }
+        if (event.target.matches("[data-feedback-filter]")) {
+            const filter = event.target.dataset.feedbackFilter;
+            if (filter === "rating") state.selectedRatingFilter = event.target.value;
+            if (filter === "client") state.feedbackClientFilter = event.target.value;
+            if (filter === "period") state.selectedPeriod = Number(event.target.value);
+            state.showAllFeedback = false;
+            render();
         }
     }
 

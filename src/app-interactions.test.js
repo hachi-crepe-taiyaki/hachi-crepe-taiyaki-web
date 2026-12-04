@@ -161,17 +161,19 @@ describe("local interface interactions", () => {
         adminDemo.click();
         await waitForElement('[data-action="generate-dashboard-report"]');
 
-        expect(document.querySelector(".dashboard-rating-card #rating-notes-heading").textContent).toBe("Notas das avaliações");
-        expect(document.querySelector(".kpi-card:nth-child(2) .kpi-value").textContent).toBe("1");
-        expect(document.querySelector(".kpi-card:nth-child(2) .kpi-trend").classList.contains("is-positive")).toBe(true);
-        expect(document.querySelectorAll(".feedback-item")).toHaveLength(3);
-        expect(document.querySelector(".location-list").querySelectorAll(".location-row")).toHaveLength(5);
+        expect(document.querySelector("#performance-title").textContent).toBe("Desempenho do Estabelecimento");
+        expect(document.querySelectorAll(".admin-nav-item")).toHaveLength(3);
+        expect(document.querySelectorAll(".kpi-card")).toHaveLength(4);
+        expect(document.querySelector("#ticket-period").value).toBe("7");
+        expect(document.querySelector("#visit-period").value).toBe("30");
+        expect(document.querySelector(".heatmap")).not.toBeNull();
+        expect(document.querySelector(".location-bars")).not.toBeNull();
 
+        document.querySelector('[data-admin-tab="feedbacks"]').click();
+        expect(document.querySelector("#feedback-title").textContent).toBe("Feedbacks");
+        expect(document.querySelector(".feedback-rating-panel #rating-notes-heading").textContent).toBe("Notas das Avaliações");
+        expect(document.querySelectorAll(".feedback-item")).toHaveLength(3);
         document.querySelector('[data-action="toggle-feedback-list"]').click();
-        expect(document.querySelectorAll(".feedback-item").length).toBeGreaterThan(3);
-        expect(document.querySelector(".location-list").querySelectorAll(".location-row")).toHaveLength(5);
-        document.querySelector('[data-action="toggle-location-list"]').click();
-        expect(document.querySelector(".location-list").querySelectorAll(".location-row").length).toBeGreaterThan(5);
         expect(document.querySelectorAll(".feedback-item").length).toBeGreaterThan(3);
 
         const feedbackSearch = document.querySelector("[data-feedback-search]");
@@ -182,6 +184,7 @@ describe("local interface interactions", () => {
 
         feedbackSearch.value = "";
         feedbackSearch.dispatchEvent(new Event("input", { bubbles: true }));
+        document.querySelector('[data-admin-tab="performance"]').click();
         const originalCreateObjectUrl = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
         const createObjectUrl = vi.fn(() => "blob:local-report");
         Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectUrl });
@@ -190,6 +193,7 @@ describe("local interface interactions", () => {
             reportName = this.download;
         });
         document.querySelector('[data-action="generate-dashboard-report"]').click();
+        document.querySelector('[data-action="export-dashboard-report"][data-format="csv"]').click();
         expect(createObjectUrl).toHaveBeenCalledOnce();
         expect(reportName).toMatch(/^hachi-relatorio-\d{4}-\d{2}-\d{2}\.csv$/);
         clickDownload.mockRestore();
@@ -197,6 +201,7 @@ describe("local interface interactions", () => {
         else delete URL.createObjectURL;
 
         document.querySelector('[data-admin-tab="clients"]').click();
+        expect(document.querySelector("#clients-title").textContent).toBe("Perfil do Cliente");
 
         const ageFilter = await waitForElement('[data-client-filter="age"]');
         ageFilter.value = "25-34";
@@ -205,8 +210,8 @@ describe("local interface interactions", () => {
         const clients = [...document.querySelectorAll(".client-table tbody tr")].map((row) => row.textContent);
         expect(clients.some((row) => row.includes("Mika Aoki"))).toBe(true);
         expect(clients.some((row) => row.includes("Rafael Sato"))).toBe(false);
-        expect(document.querySelector(".insight-section")).toBeNull();
-        expect(document.querySelector("#clients-title").textContent).toBe("Clientes");
+        expect(document.querySelector(".client-table thead").textContent).toContain("Ticket médio");
+        expect(document.querySelector(".client-table thead").textContent).toContain("Visitas");
 
         document.querySelector('[data-client-id="9004"][data-action="client-details"]').click();
         const drawer = await waitForElement('[role="dialog"]');
