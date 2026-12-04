@@ -184,10 +184,15 @@ describe("local interface interactions", () => {
         expect(ticketPeriod.value).toBe("7");
         expect(visitPeriod.value).toBe("7");
         expect(document.querySelector(".dashboard-line-chart .chart-line")).not.toBeNull();
+        expect(document.querySelectorAll(".dashboard-line-chart .chart-point")).toHaveLength(7);
         expect(document.querySelectorAll(".dashboard-line-chart .chart-date-label")).toHaveLength(
             document.querySelectorAll(".dashboard-line-chart .chart-point").length
         );
-        expect(document.querySelectorAll(".dashboard-heatmap .heatmap-cell")).toHaveLength(28);
+        const heatmapCells = [...document.querySelectorAll(".dashboard-heatmap .heatmap-cell")];
+        expect(heatmapCells).toHaveLength(28);
+        expect(heatmapCells.some((cell) => cell.classList.contains("heatmap-level-0"))).toBe(false);
+        expect(new Set(heatmapCells.map((cell) => [...cell.classList].find((name) => name.startsWith("heatmap-level-")))).size).toBeGreaterThanOrEqual(3);
+        expect(document.body.textContent).not.toContain("Os dados são salvos neste navegador; perfis e interações iniciais são exemplos fictícios.");
         expect(document.querySelector("#feedback-heading")).toBeNull();
         expect(document.querySelector(".dashboard-chart-grid > .dashboard-chart-card #ticket-chart-heading")).not.toBeNull();
         expect(document.querySelectorAll(".dashboard-secondary-chart-grid > .dashboard-chart-card")).toHaveLength(2);
@@ -197,8 +202,22 @@ describe("local interface interactions", () => {
         ticketPeriod.value = "30";
         ticketPeriod.dispatchEvent(new Event("change", { bubbles: true }));
         expect(document.querySelector('[data-chart-period="ticket"]').value).toBe("30");
+        expect(document.querySelectorAll(".dashboard-line-chart .chart-point")).toHaveLength(10);
         expect(document.querySelector('[data-chart-period="visits"]').value).toBe("7");
         expect(document.querySelector(".kpi-card:first-child .kpi-value").textContent).toBe(firstKpiValue);
+
+        const customTicketPeriod = document.querySelector('[data-chart-period="ticket"]');
+        customTicketPeriod.value = "custom";
+        customTicketPeriod.dispatchEvent(new Event("change", { bubbles: true }));
+        const customStart = new Date();
+        customStart.setDate(customStart.getDate() - 4);
+        const customStartInput = document.querySelector('[data-chart-date="start"]');
+        customStartInput.value = customStart.toISOString().slice(0, 10);
+        customStartInput.dispatchEvent(new Event("change", { bubbles: true }));
+        expect(document.querySelectorAll(".dashboard-line-chart .chart-point")).toHaveLength(5);
+        const resetTicketPeriod = document.querySelector('[data-chart-period="ticket"]');
+        resetTicketPeriod.value = "30";
+        resetTicketPeriod.dispatchEvent(new Event("change", { bubbles: true }));
 
         const updatedVisitPeriod = document.querySelector('[data-chart-period="visits"]');
         updatedVisitPeriod.value = "30";

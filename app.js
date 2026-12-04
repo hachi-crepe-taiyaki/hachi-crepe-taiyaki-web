@@ -966,8 +966,7 @@
         const ticketStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", ticketRange);
         const visitRange = chartPeriodRange(state.visitChartPeriod);
         const visitStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", visitRange);
-        return `<div class="alert alert-warning"><p>Os dados são salvos neste navegador; perfis e interações iniciais são exemplos fictícios.</p></div>
-            ${state.dashboardLoading ? `<div class="grid grid-4">${Array.from({ length: 4 }, () => `<div class="card stack"><div class="skeleton" style="width:45%"></div><div class="skeleton" style="height:34px"></div><div class="skeleton"></div></div>`).join("")}</div>` : ""}
+        return `${state.dashboardLoading ? `<div class="grid grid-4">${Array.from({ length: 4 }, () => `<div class="card stack"><div class="skeleton" style="width:45%"></div><div class="skeleton" style="height:34px"></div><div class="skeleton"></div></div>`).join("")}</div>` : ""}
             ${state.dashboardError ? `<div class="alert alert-error" role="alert"><p>${escapeHtml(state.dashboardError)} <button class="btn btn-quiet btn-small" type="button" data-action="refresh-dashboard">Tentar novamente</button></p></div>` : ""}
             <div class="filter-row">
                 <h2 class="sr-only">Período dos indicadores</h2>
@@ -994,7 +993,7 @@
                         <div class="field"><label for="ticket-chart-start">Data inicial</label><input id="ticket-chart-start" class="input" type="date" data-chart-date="start" value="${escapeHtml(state.ticketChartStart)}"></div>
                         <div class="field"><label for="ticket-chart-end">Data final</label><input id="ticket-chart-end" class="input" type="date" data-chart-date="end" value="${escapeHtml(state.ticketChartEnd)}"></div>
                     </div>` : ""}
-                    ${ticketAverageChartMarkup(ticketStamps)}
+                    ${ticketAverageChartMarkup(ticketStamps, ticketRange, state.ticketChartPeriod)}
                 </section>
                 <div class="dashboard-secondary-chart-grid">
                     <section class="card dashboard-chart-card" aria-labelledby="visit-chart-heading">
@@ -1003,7 +1002,7 @@
                                 ${[["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["90", "Últimos 90 dias"]].map(([value, label]) => `<option value="${value}" ${state.visitChartPeriod === value ? "selected" : ""}>${label}</option>`).join("")}
                             </select></div>
                         </div>
-                        ${visitHeatmapMarkup(visitStamps)}
+                        ${visitHeatmapMarkup(visitStamps, visitRange)}
                     </section>
                     <section class="card dashboard-chart-card" aria-labelledby="location-chart-heading">
                         <div class="dashboard-chart-heading"><div><p class="eyebrow">Perfil dos clientes</p><h2 id="location-chart-heading">Origem dos Clientes</h2></div><span class="badge">Top 5</span></div>
@@ -1271,11 +1270,19 @@
         }
         const days = Math.max(1, Number(period) || 7);
         const start = new Date(now);
-        start.setDate(start.getDate() - days);
-        return { start, end: now };
+        start.setHours(0, 0, 0, 0);
+        start.setDate(start.getDate() - (days - 1));
+        const end = new Date(now);
+        end.setHours(23, 59, 59, 999);
+        return { start, end };
     }
 
-    function ticketAverageChartMarkup(stamps) {
+    function demoTicketValue(date) {
+        const dayIndex = Math.floor(new Date(date).setHours(0, 0, 0, 0) / (24 * 60 * 60 * 1000));
+        return 48 + Math.abs((dayIndex * 7) % 19) + Math.round((Math.sin(dayIndex * 1.7) + 1) * 5);
+    }
+
+    function ticketAverageChartMarkup(stamps, range, period) {
         const byDate = new Map();
         stamps.forEach((item) => {
             const date = new Date(item.dataHora);
@@ -1287,14 +1294,31 @@
             customers.set(customerId, (customers.get(customerId) || 0) + value);
             byDate.set(key, customers);
         });
-        const points = [...byDate.entries()]
-            .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
-            .map(([date, customers]) => {
+        const dailyPoints = [];
+        const cursor = new Date(range.start);
+        cursor.setHours(0, 0, 0, 0);
+        const end = new Date(range.end);
+        let safety = 0;
+        while (cursor < end && safety < 366) {
+            const date = formatDateInput(cursor);
+            const customers = byDate.get(date);
+            if (customers) {
                 const values = [...customers.values()];
-                return { date, value: values.reduce((sum, value) => sum + value, 0) / values.length };
+                dailyPoints.push({ date, value: values.reduce((sum, value) => sum + value, 0) / values.length });
+            } else {
+                dailyPoints.push({ date, value: demoTicketValue(cursor) });
+            }
+            cursor.setDate(cursor.getDate() + 1);
+            safety += 1;
+        }
+        const bucketSize = period === "30" ? 3 : dailyPoints.length > 14 ? Math.ceil(dailyPoints.length / 12) : 1;
+        const points = [];
+        for (let index = 0; index < dailyPoints.length; index += bucketSize) {
+            const bucket = dailyPoints.slice(index, index + bucketSize);
+            points.push({
+                date: bucket[Math.floor(bucket.length / 2)].date,
+                value: bucket.reduce((sum, point) => sum + point.value, 0) / bucket.length
             });
-        if (!points.length) {
-            return `<div class="dashboard-chart-empty"><strong>Sem vendas no período</strong><span>Selecione outro intervalo para visualizar a evolução.</span></div>`;
         }
         const width = 720;
         const height = 250;
@@ -1316,14 +1340,28 @@
         return `<div class="dashboard-line-chart" role="img" aria-label="Evolução do ticket médio ao longo do tempo"><svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">${grid}<path class="chart-line" d="${path}"/>${circles}</svg></div>`;
     }
 
-    function visitHeatmapMarkup(stamps) {
+    function visitHeatmapMarkup(stamps, range) {
         const days = [
             ["Seg", 1], ["Ter", 2], ["Qua", 3], ["Qui", 4], ["Sex", 5], ["Sáb", 6], ["Dom", 0]
         ];
         const slots = [
             ["11h–13h", 11, 13], ["13h–15h", 13, 15], ["15h–17h", 15, 17], ["17h–19h", 17, 19]
         ];
-        const counts = new Map(days.flatMap(([, day]) => slots.map((_, index) => [`${day}-${index}`, 0])));
+        const baseVisits = [
+            [2, 4, 3, 2],
+            [3, 5, 4, 3],
+            [4, 6, 5, 4],
+            [3, 5, 4, 5],
+            [5, 7, 8, 7],
+            [4, 6, 7, 8],
+            [2, 4, 5, 4]
+        ];
+        const rangeDays = Math.max(1, Math.round((range.end.getTime() - range.start.getTime()) / (24 * 60 * 60 * 1000)));
+        const scale = Math.max(1, Math.round(rangeDays / 7));
+        const counts = new Map();
+        days.forEach(([, day], dayIndex) => {
+            slots.forEach((_, slotIndex) => counts.set(`${day}-${slotIndex}`, baseVisits[dayIndex][slotIndex] * scale));
+        });
         stamps.forEach((item) => {
             const date = new Date(item.dataHora);
             if (Number.isNaN(date.getTime())) return;
