@@ -949,13 +949,19 @@
             <div class="admin-tabs" role="tablist" aria-label="Seções do painel administrativo">
                 <button class="admin-tab" type="button" role="tab" data-admin-tab="overview" aria-selected="${state.adminTab === "overview"}">Visão Geral</button>
                 <button class="admin-tab" type="button" role="tab" data-admin-tab="clients" aria-selected="${state.adminTab === "clients"}">Clientes</button>
+                <button class="admin-tab" type="button" role="tab" data-admin-tab="feedbacks" aria-selected="${state.adminTab === "feedbacks"}">Feedbacks</button>
             </div>
-            ${state.adminTab === "clients" ? clientInsightsScreen(users) : dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, metrics })}
+            ${state.adminTab === "clients"
+                ? clientInsightsScreen(users)
+                : state.adminTab === "feedbacks"
+                    ? dashboardFeedbacks({ dashboard, users, periodFeedbacks })
+                    : dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, metrics })}
         </main>
         ${footer()}`;
     }
 
     function dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, metrics }) {
+        const locations = regionSummary(users).slice(0, 5);
         const ticketRange = chartPeriodRange(state.ticketChartPeriod, state.ticketChartStart, state.ticketChartEnd);
         const ticketStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", ticketRange);
         const visitRange = chartPeriodRange(state.visitChartPeriod);
@@ -990,20 +996,47 @@
                     </div>` : ""}
                     ${ticketAverageChartMarkup(ticketStamps)}
                 </section>
-                <section class="card dashboard-chart-card" aria-labelledby="visit-chart-heading">
-                    <div class="dashboard-chart-heading"><div><p class="eyebrow">Movimento por horário</p><h2 id="visit-chart-heading">Horários de Visitas</h2></div>
-                        <div class="field dashboard-chart-filter"><label for="visit-chart-period">Período</label><select id="visit-chart-period" class="input" data-chart-period="visits">
-                            ${[["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["90", "Últimos 90 dias"]].map(([value, label]) => `<option value="${value}" ${state.visitChartPeriod === value ? "selected" : ""}>${label}</option>`).join("")}
-                        </select></div>
-                    </div>
-                    ${visitHeatmapMarkup(visitStamps)}
-                </section>
+                <div class="dashboard-secondary-chart-grid">
+                    <section class="card dashboard-chart-card" aria-labelledby="visit-chart-heading">
+                        <div class="dashboard-chart-heading"><div><p class="eyebrow">Movimento por horário</p><h2 id="visit-chart-heading">Horários de Visitas</h2></div>
+                            <div class="field dashboard-chart-filter"><label for="visit-chart-period">Período</label><select id="visit-chart-period" class="input" data-chart-period="visits">
+                                ${[["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["90", "Últimos 90 dias"]].map(([value, label]) => `<option value="${value}" ${state.visitChartPeriod === value ? "selected" : ""}>${label}</option>`).join("")}
+                            </select></div>
+                        </div>
+                        ${visitHeatmapMarkup(visitStamps)}
+                    </section>
+                    <section class="card dashboard-chart-card" aria-labelledby="location-chart-heading">
+                        <div class="dashboard-chart-heading"><div><p class="eyebrow">Perfil dos clientes</p><h2 id="location-chart-heading">Origem dos Clientes</h2></div><span class="badge">Top 5</span></div>
+                        ${locations.length
+                            ? `<div class="location-list">${locations.map((item) => `<div class="location-row"><div class="location-label"><span>${escapeHtml(item.name)}</span><strong>${item.percent}%</strong></div><div class="location-track" role="img" aria-label="${escapeHtml(item.name)}: ${item.percent}%"><div class="location-fill" style="width:${item.percent}%"></div></div><span class="meta">${item.count} cliente(s)</span></div>`).join("")}</div>`
+                            : `<p class="muted">Ainda não há região disponível nos cadastros.</p>`}
+                    </section>
+                </div>
             </div>
+        </div>`;
+    }
+
+    function dashboardFeedbacks({ dashboard, users, periodFeedbacks }) {
+        const matchingFeedbacks = filteredFeedbacks(dashboard.feedbacks);
+        const recent = state.showAllFeedback ? matchingFeedbacks : matchingFeedbacks.slice(0, 3);
+        return `<section class="admin-feedbacks" aria-labelledby="admin-feedbacks-title">
+            <div class="clients-heading"><div><p class="eyebrow">Experiência do cliente</p><h2 id="admin-feedbacks-title">Feedbacks</h2><p class="muted">Consulte as notas e os comentários enviados pelos clientes.</p></div><span class="badge">${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} no período</span></div>
             <section class="card dashboard-rating-card" aria-labelledby="rating-notes-heading">
-                <div class="dashboard-rating-heading"><div><p class="eyebrow">Experiência do cliente</p><h2 id="rating-notes-heading">Notas das avaliações</h2></div><span class="badge">${periodFeedbacks.length} ${periodFeedbacks.length === 1 ? "avaliação" : "avaliações"} no período</span></div>
+                <div class="dashboard-rating-heading"><div><p class="eyebrow">Resumo das avaliações</p><h2 id="rating-notes-heading">Notas das avaliações</h2></div></div>
                 ${ratingDistributionMarkup(periodFeedbacks)}
             </section>
-        </div>`;
+            <section class="card stack admin-feedback-list" aria-labelledby="feedback-heading">
+                <div class="filter-row"><div><p class="eyebrow">A voz dos clientes</p><h2 id="feedback-heading">Feedbacks recebidos</h2></div><span class="badge">${matchingFeedbacks.length} ${state.selectedRatingFilter === "Todas" ? "no período" : "correspondentes"}</span></div>
+                <div class="field feedback-search-field"><label for="feedback-search">Pesquisar nos comentários</label><input id="feedback-search" class="input" type="search" data-focus-key="feedback-search" data-feedback-search value="${escapeHtml(state.feedbackSearch)}" placeholder="Digite uma palavra ou trecho do comentário" autocomplete="off"></div>
+                <div class="rating-filters" aria-label="Filtrar por nota">
+                    ${["Todas", 5, 4, 3, 2, 1].map((rating) => `<button class="pill" type="button" data-rating-filter="${rating}" aria-pressed="${String(state.selectedRatingFilter) === String(rating)}">${rating === "Todas" ? "Todas" : `${rating} estrela(s)`}</button>`).join("")}
+                </div>
+                ${recent.length
+                    ? `<div class="feedback-list">${recent.map((item) => feedbackCard(item, users)).join("")}</div>`
+                    : `<div class="empty-state"><strong>${state.feedbackSearch ? "Nenhum comentário encontrado." : "Nenhum feedback registrado neste período."}</strong><span>${state.feedbackSearch ? "Tente outra palavra ou limpe a busca." : "As avaliações enviadas aparecerão aqui."}</span></div>`}
+                ${matchingFeedbacks.length > 3 ? `<button class="btn btn-quiet btn-small list-toggle" type="button" data-focus-key="feedback-list-toggle" data-action="toggle-feedback-list">${state.showAllFeedback ? "Mostrar menos" : `Mostrar todos (${matchingFeedbacks.length})`}</button>` : ""}
+            </section>
+        </section>`;
     }
 
     function clientProfiles(users) {
@@ -1900,11 +1933,13 @@
                 steps: ["Use a busca para filtrar por nome, categoria ou descrição.", "Selecione uma categoria; as setas percorrem a lista horizontal.", "Ver detalhes abre uma descrição completa, preço e elegibilidade para cortesia.", "Itens elegíveis para resgate estão identificados nos cartões."]
             },
             dashboard: {
-                title: state.adminTab === "clients" ? "Clientes" : "Painel administrativo",
-                intro: state.adminTab === "clients" ? "Filtre a base e abra os detalhes dos clientes para explorar o segmento." : "Acompanhe o período, a experiência dos clientes e os resultados do programa.",
+                title: state.adminTab === "clients" ? "Clientes" : state.adminTab === "feedbacks" ? "Feedbacks" : "Painel administrativo",
+                intro: state.adminTab === "clients" ? "Filtre a base e abra os detalhes dos clientes para explorar o segmento." : state.adminTab === "feedbacks" ? "Consulte a distribuição das notas e os comentários recebidos." : "Acompanhe o período, os indicadores e os padrões de visita.",
                 steps: state.adminTab === "clients"
                     ? ["Combine busca, fidelidade, região, avaliação e faixa etária.", "Ver detalhes abre o cadastro, o histórico e recomendações individuais.", "Limpar filtros volta a exibir toda a base."]
-                    : ["Escolha 7, 30, 90 dias ou Todos para atualizar os indicadores.", "As setas comparam KPIs com o período anterior de mesma duração.", "Pesquise palavras nos comentários e filtre as notas por estrelas.", "Mostrar todos expande feedbacks e regiões; Gerar relatório baixa um CSV."]
+                    : state.adminTab === "feedbacks"
+                        ? ["Confira a nota média e a distribuição de avaliações.", "Pesquise palavras nos comentários e filtre as notas por estrelas.", "Mostrar todos expande a lista de feedbacks."]
+                        : ["Escolha o período dos indicadores para atualizar os KPIs.", "Os gráficos de ticket médio e visitas possuem filtros independentes.", "Gerar relatório baixa um CSV com os dados atuais."]
             },
             attendant: {
                 title: "Novo registro",
@@ -2656,7 +2691,7 @@
             return;
         }
         if (target.dataset.adminTab) {
-            state.adminTab = target.dataset.adminTab === "clients" ? "clients" : "overview";
+            state.adminTab = ["overview", "clients", "feedbacks"].includes(target.dataset.adminTab) ? target.dataset.adminTab : "overview";
             if (state.screen !== "dashboard") navigateRoute("dashboard");
             else render();
             return;

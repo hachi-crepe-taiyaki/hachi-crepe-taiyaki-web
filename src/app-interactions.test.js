@@ -161,7 +161,8 @@ describe("local interface interactions", () => {
         adminDemo.click();
         await waitForElement('[data-action="generate-dashboard-report"]');
 
-        expect(document.querySelector(".dashboard-rating-card #rating-notes-heading").textContent).toBe("Notas das avaliações");
+        expect(document.querySelector(".dashboard-rating-card")).toBeNull();
+        expect(document.querySelectorAll("[data-admin-tab]")).toHaveLength(3);
         expect([...document.querySelectorAll(".kpi-label")].map((item) => item.textContent)).toEqual([
             "Total Vendido",
             "Ticket Médio",
@@ -188,7 +189,10 @@ describe("local interface interactions", () => {
         );
         expect(document.querySelectorAll(".dashboard-heatmap .heatmap-cell")).toHaveLength(28);
         expect(document.querySelector("#feedback-heading")).toBeNull();
-        expect(document.querySelector(".location-list")).toBeNull();
+        expect(document.querySelector(".dashboard-chart-grid > .dashboard-chart-card #ticket-chart-heading")).not.toBeNull();
+        expect(document.querySelectorAll(".dashboard-secondary-chart-grid > .dashboard-chart-card")).toHaveLength(2);
+        expect(document.querySelector("#location-chart-heading").textContent).toBe("Origem dos Clientes");
+        expect(document.querySelectorAll(".location-list .location-row")).toHaveLength(5);
 
         ticketPeriod.value = "30";
         ticketPeriod.dispatchEvent(new Event("change", { bubbles: true }));
@@ -215,6 +219,17 @@ describe("local interface interactions", () => {
         clickDownload.mockRestore();
         if (originalCreateObjectUrl) Object.defineProperty(URL, "createObjectURL", originalCreateObjectUrl);
         else delete URL.createObjectURL;
+
+        document.querySelector('[data-admin-tab="feedbacks"]').click();
+        expect(document.querySelector(".dashboard-rating-card #rating-notes-heading").textContent).toBe("Notas das avaliações");
+        expect(document.querySelectorAll(".feedback-item")).toHaveLength(3);
+        document.querySelector('[data-action="toggle-feedback-list"]').click();
+        expect(document.querySelectorAll(".feedback-item").length).toBeGreaterThan(3);
+        const feedbackSearch = document.querySelector("[data-feedback-search]");
+        feedbackSearch.value = "manga";
+        feedbackSearch.dispatchEvent(new Event("input", { bubbles: true }));
+        expect(document.querySelectorAll(".feedback-item")).toHaveLength(1);
+        expect(document.querySelector(".feedback-item").textContent).toContain("Manga fresca e deliciosa.");
 
         document.querySelector('[data-admin-tab="clients"]').click();
 
