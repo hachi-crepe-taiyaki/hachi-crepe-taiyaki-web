@@ -47,6 +47,7 @@
         showAllFeedback: false,
         showAllLocations: false,
         adminTab: "overview",
+        adminSidebarOpen: false,
         clientSearch: "",
         clientLoyaltyFilter: "all",
         clientLocationFilter: "all",
@@ -585,6 +586,62 @@
         </header>`;
     }
 
+    function adminIcon(name) {
+        const paths = {
+            performance: '<path d="M4 19V10M10 19V5M16 19v-7M22 19V3"/><path d="M2 21h22"/>',
+            clients: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+            feedbacks: '<path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/><path d="M8 9h8M8 13h5"/>',
+            home: '<path d="m3 11 9-8 9 8"/><path d="M5 10v11h14V10M9 21v-7h6v7"/>',
+            help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 1 1 4.83 2.38c-1.1.8-1.93 1.4-1.93 2.62M12 18h.01"/>',
+            logout: '<path d="M10 17l5-5-5-5M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>',
+            menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+            close: '<path d="m6 6 12 12M18 6 6 18"/>'
+        };
+        return `<svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || ""}</svg>`;
+    }
+
+    function adminSidebar() {
+        const navigation = [
+            ["overview", "Desempenho", "performance"],
+            ["clients", "Clientes", "clients"],
+            ["feedbacks", "Feedbacks", "feedbacks"]
+        ];
+        return `<button class="admin-sidebar-backdrop ${state.adminSidebarOpen ? "is-visible" : ""}" type="button" data-action="close-admin-sidebar" aria-label="Fechar menu administrativo"></button>
+        <aside id="admin-sidebar" class="admin-sidebar ${state.adminSidebarOpen ? "is-open" : ""}" aria-label="Navegação administrativa">
+            <div class="admin-sidebar-brand">
+                <img src="assets/HachiLogo.png" alt="Hachi Crepe &amp; Taiyaki - logotipo oficial">
+                <span><strong>Hachi Conecta</strong><small>Área administrativa</small></span>
+                <button class="admin-sidebar-close" type="button" data-action="close-admin-sidebar" aria-label="Fechar menu">${adminIcon("close")}</button>
+            </div>
+            <nav class="admin-sidebar-nav" aria-label="Seções da dashboard">
+                <p class="admin-sidebar-label">Painel</p>
+                ${navigation.map(([tab, label, icon]) => `<button class="admin-sidebar-link" type="button" data-admin-tab="${tab}" aria-current="${state.adminTab === tab ? "page" : "false"}">
+                    ${adminIcon(icon)}<span>${label}</span>
+                </button>`).join("")}
+            </nav>
+            <div class="admin-sidebar-footer">
+                <div class="admin-sidebar-secondary">
+                    <a class="admin-sidebar-action" href="#home" data-route="home">${adminIcon("home")}<span>Início</span></a>
+                    <button class="admin-sidebar-action" type="button" data-action="screen-help">${adminIcon("help")}<span>Como usar</span></button>
+                </div>
+                <details class="header-language admin-sidebar-language">
+                    <summary aria-label="Idioma atual: Português do Brasil">
+                        <span class="language-caption">Idioma</span>
+                        <svg class="language-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#168447"/><path d="m12 2 9 6-9 6-9-6 9-6Z" fill="#F5D34F"/><circle cx="12" cy="8" r="3.3" fill="#2453A6"/></svg>
+                        <strong>PT-BR</strong><span class="language-chevron" aria-hidden="true">⌄</span>
+                    </summary>
+                    <div class="language-popover"><span>Idioma disponível</span><strong><svg class="language-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#168447"/><path d="m12 2 9 6-9 6-9-6 9-6Z" fill="#F5D34F"/><circle cx="12" cy="8" r="3.3" fill="#2453A6"/></svg> Português (Brasil)</strong><small>PT-BR · idioma atual</small></div>
+                </details>
+                <span class="demo-badge">Modo local</span>
+                <button class="admin-profile" type="button" data-action="profile" aria-label="Abrir perfil de ${escapeHtml(fullName())}">
+                    <span class="avatar" aria-hidden="true">${escapeHtml(initials(fullName()))}</span>
+                    <span><small>Administrador</small><strong>${escapeHtml(fullName())}</strong></span>
+                </button>
+                <button class="admin-sidebar-action admin-logout" type="button" data-action="logout">${adminIcon("logout")}<span>Sair</span></button>
+            </div>
+        </aside>`;
+    }
+
     function alertMarkup(alert = state.alert) {
         if (!alert) return "";
         const type = ["error", "success", "warning", "info"].includes(alert.type) ? alert.type : "info";
@@ -943,16 +1000,18 @@
             { label: "Novos Clientes", value: newCustomers.length.toLocaleString("pt-BR"), note: "Primeiro selo registrado no período", trend: metricTrend(newCustomers.length, previousCustomers.length, periodDays) },
             { label: "Clientes Satisfeitos", value: `${satisfied.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`, note: `${periodFeedbacks.filter((item) => Number(item.nota) >= 4).length} de ${periodFeedbacks.length} avaliações com nota 4 ou 5`, trend: percentagePointTrend(satisfied, previousSatisfied) }
         ];
-        return `${header({ authenticated: true, admin: true })}
-        <main id="main-content" class="page page-wide" role="main">
+        const currentSection = { overview: "Desempenho", clients: "Clientes", feedbacks: "Feedbacks" }[state.adminTab] || "Desempenho";
+        return `<div class="admin-shell">
+        ${adminSidebar()}
+        <div class="admin-workspace">
+            <header class="admin-mobile-header">
+                <div><img src="assets/HachiLogo.png" alt=""><span><small>Área administrativa</small><strong>${currentSection}</strong></span></div>
+                <button type="button" data-action="toggle-admin-sidebar" aria-controls="admin-sidebar" aria-expanded="${state.adminSidebarOpen}" aria-label="Abrir menu administrativo">${adminIcon("menu")}</button>
+            </header>
+        <main id="main-content" class="page page-wide admin-main" role="main">
             <div class="dashboard-header page-heading">
                 <div><p class="eyebrow">Visão do estabelecimento</p><h1>Painel Administrativo</h1><p>Olá, ${escapeHtml(fullName())}. Acompanhe a fidelidade e a experiência dos clientes.</p></div>
                 <span class="badge">Perfil administrativo</span>
-            </div>
-            <div class="admin-tabs" role="tablist" aria-label="Seções do painel administrativo">
-                <button class="admin-tab" type="button" role="tab" data-admin-tab="overview" aria-selected="${state.adminTab === "overview"}">Visão Geral</button>
-                <button class="admin-tab" type="button" role="tab" data-admin-tab="clients" aria-selected="${state.adminTab === "clients"}">Clientes</button>
-                <button class="admin-tab" type="button" role="tab" data-admin-tab="feedbacks" aria-selected="${state.adminTab === "feedbacks"}">Feedbacks</button>
             </div>
             ${state.adminTab === "clients"
                 ? clientInsightsScreen(users)
@@ -960,7 +1019,9 @@
                     ? dashboardFeedbacks({ dashboard, users, periodFeedbacks })
                     : dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, metrics })}
         </main>
-        ${footer()}`;
+        ${footer()}
+        </div>
+        </div>`;
     }
 
     function dashboardOverview({ dashboard, users, periodFeedbacks, periodStamps, periodRedemptions, metrics }) {
@@ -1707,6 +1768,7 @@
             modalCloseTimer = null;
         }
         document.body.classList.toggle("modal-open", Boolean(state.modal));
+        document.body.classList.toggle("admin-sidebar-open", state.screen === "dashboard" && state.adminSidebarOpen);
         app.innerHTML = `${screenContent()}${state.modal ? renderModal(state.modal) : ""}`;
         if (screenChanged) {
             app.querySelector(".page")?.classList.add("page-entering");
@@ -2749,6 +2811,7 @@
 
         if (target.dataset.route) {
             event.preventDefault();
+            state.adminSidebarOpen = false;
             navigateRoute(target.dataset.route);
             return;
         }
@@ -2758,6 +2821,7 @@
         }
         if (target.dataset.adminTab) {
             state.adminTab = ["overview", "clients", "feedbacks"].includes(target.dataset.adminTab) ? target.dataset.adminTab : "overview";
+            state.adminSidebarOpen = false;
             if (state.screen !== "dashboard") navigateRoute("dashboard");
             else render();
             return;
@@ -2793,6 +2857,14 @@
             case "screen-help":
                 openModal("screen-help");
                 break;
+            case "toggle-admin-sidebar":
+                state.adminSidebarOpen = !state.adminSidebarOpen;
+                render({ preserveFocus: target });
+                break;
+            case "close-admin-sidebar":
+                state.adminSidebarOpen = false;
+                render();
+                break;
             case "product-details":
                 openModal("product-details", { productId: target.dataset.productId });
                 break;
@@ -2812,6 +2884,7 @@
                 app.querySelector("[data-catalog-search]")?.focus();
                 break;
             case "profile":
+                state.adminSidebarOpen = false;
                 navigateRoute("profile");
                 break;
             case "logout":
@@ -3043,6 +3116,11 @@
         }
         if (event.key === "Escape" && state.modal) {
             closeModal();
+            return;
+        }
+        if (event.key === "Escape" && state.adminSidebarOpen) {
+            state.adminSidebarOpen = false;
+            render();
         }
     }
 

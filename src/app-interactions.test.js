@@ -161,8 +161,38 @@ describe("local interface interactions", () => {
         adminDemo.click();
         await waitForElement('[data-action="generate-dashboard-report"]');
 
+        expect(document.querySelector(".site-header")).toBeNull();
+        expect(document.querySelector(".admin-sidebar")).not.toBeNull();
+        expect(document.querySelector(".admin-sidebar-brand").textContent).toContain("Hachi Conecta");
+        expect(document.querySelector(".admin-sidebar-brand").textContent).toContain("Área administrativa");
+        expect(document.querySelector(".admin-profile").textContent).toContain("Leonardo");
+        expect(document.querySelector(".admin-sidebar [data-action='screen-help']")).not.toBeNull();
+        expect(document.querySelector(".admin-sidebar .header-language").textContent).toContain("PT-BR");
+        expect(document.querySelector(".admin-sidebar .demo-badge").textContent).toBe("Modo local");
+        expect(document.querySelector(".admin-sidebar [data-action='logout']")).not.toBeNull();
+        expect(document.querySelector(".admin-sidebar [data-route='home']")).not.toBeNull();
         expect(document.querySelector(".dashboard-rating-card")).toBeNull();
         expect(document.querySelectorAll("[data-admin-tab]")).toHaveLength(3);
+        expect([...document.querySelectorAll("[data-admin-tab]")].map((item) => item.textContent.trim())).toEqual([
+            "Desempenho",
+            "Clientes",
+            "Feedbacks"
+        ]);
+        expect(document.querySelector('[data-admin-tab="overview"]').getAttribute("aria-current")).toBe("page");
+        const sidebarToggle = document.querySelector('[data-action="toggle-admin-sidebar"]');
+        sidebarToggle.click();
+        expect(document.querySelector(".admin-sidebar").classList.contains("is-open")).toBe(true);
+        expect(document.body.classList.contains("admin-sidebar-open")).toBe(true);
+        document.querySelector('[data-action="close-admin-sidebar"]').click();
+        expect(document.querySelector(".admin-sidebar").classList.contains("is-open")).toBe(false);
+        document.querySelector(".admin-sidebar [data-action='screen-help']").click();
+        expect(document.querySelector(".screen-help-list")).not.toBeNull();
+        document.querySelector(".modal-close").click();
+        await delay(230);
+        const adminLanguagePicker = document.querySelector(".admin-sidebar .header-language");
+        adminLanguagePicker.querySelector("summary").click();
+        expect(adminLanguagePicker.open).toBe(true);
+        expect(adminLanguagePicker.textContent).toContain("Português (Brasil)");
         expect([...document.querySelectorAll(".kpi-label")].map((item) => item.textContent)).toEqual([
             "Total Vendido",
             "Ticket Médio",
