@@ -1175,6 +1175,10 @@ h3 {
     gap: 10px;
 }
 
+.dashboard-period-toolbar.has-custom-period {
+    margin-bottom: 24px;
+}
+
 .dashboard-custom-period {
     flex-wrap: wrap;
 }
@@ -1276,7 +1280,7 @@ h3 {
 }
 
 .chart-date-label {
-    font-size: 9px;
+    font-size: 10px;
 }
 
 .dashboard-chart-empty {
@@ -2208,7 +2212,6 @@ h3 {
 .admin-sidebar .header-language summary { width: 100%; justify-content: flex-start; border-color: rgba(255,255,255,.18); color: #f6eadb; background: rgba(255,255,255,.06); }
 .admin-sidebar .language-caption { color: #d7c1a5; }
 .admin-sidebar .language-popover { top: auto; right: auto; bottom: calc(100% + 8px); left: 0; color: var(--cor-texto); }
-.admin-sidebar .demo-badge { justify-self: start; border-color: rgba(239,207,131,.45); color: #ffe5a4; background: rgba(153,98,15,.23); }
 .admin-profile { display: flex; width: 100%; min-width: 0; align-items: center; gap: 10px; padding: 10px 8px; border: 0; border-radius: var(--raio-12); color: #fff; background: rgba(255,255,255,.06); cursor: pointer; text-align: left; }
 .admin-profile:hover { background: rgba(255,255,255,.11); }
 .admin-profile .avatar { border-color: rgba(255,255,255,.2); color: #4a2515; background: #f4dcae; }

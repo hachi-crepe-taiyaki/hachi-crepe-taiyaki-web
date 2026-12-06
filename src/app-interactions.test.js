@@ -168,7 +168,7 @@ describe("local interface interactions", () => {
         expect(document.querySelector(".admin-profile").textContent).toContain("Leonardo");
         expect(document.querySelector(".admin-sidebar [data-action='screen-help']")).not.toBeNull();
         expect(document.querySelector(".admin-sidebar .header-language").textContent).toContain("PT-BR");
-        expect(document.querySelector(".admin-sidebar .demo-badge").textContent).toBe("Modo local");
+        expect(document.querySelector(".admin-sidebar .demo-badge")).toBeNull();
         expect(document.querySelector(".admin-sidebar [data-action='logout']")).not.toBeNull();
         expect(document.querySelector(".admin-sidebar [data-route='home']")).not.toBeNull();
         expect(document.querySelector(".dashboard-rating-card")).toBeNull();
@@ -209,7 +209,7 @@ describe("local interface interactions", () => {
             "Personalizado"
         ]);
         const firstKpiValue = document.querySelector(".kpi-card:first-child .kpi-value").textContent;
-        const ticketPeriod = document.querySelector('[data-chart-period="ticket"]');
+        let ticketPeriod = document.querySelector('[data-chart-period="ticket"]');
         const visitPeriod = document.querySelector('[data-chart-period="visits"]');
         expect(ticketPeriod.value).toBe("7");
         expect(visitPeriod.value).toBe("7");
@@ -218,6 +218,9 @@ describe("local interface interactions", () => {
         expect(document.querySelectorAll(".dashboard-line-chart .chart-date-label")).toHaveLength(
             document.querySelectorAll(".dashboard-line-chart .chart-point").length
         );
+        expect([...document.querySelectorAll(".dashboard-line-chart .chart-date-label")].every((label) =>
+            label.getAttribute("text-anchor") === "middle" && !label.hasAttribute("transform")
+        )).toBe(true);
         const heatmapCells = [...document.querySelectorAll(".dashboard-heatmap .heatmap-cell")];
         expect(heatmapCells).toHaveLength(28);
         expect(heatmapCells.some((cell) => cell.classList.contains("heatmap-level-0"))).toBe(false);
@@ -228,6 +231,13 @@ describe("local interface interactions", () => {
         expect(document.querySelectorAll(".dashboard-secondary-chart-grid > .dashboard-chart-card")).toHaveLength(2);
         expect(document.querySelector("#location-chart-heading").textContent).toBe("Origem dos Clientes");
         expect(document.querySelectorAll(".location-list .location-row")).toHaveLength(5);
+
+        document.querySelector('[data-period="custom"]').click();
+        expect(document.querySelector(".dashboard-period-toolbar").classList.contains("has-custom-period")).toBe(true);
+        expect(document.querySelector("[data-period-date='start']")).not.toBeNull();
+        expect(document.querySelector("[data-period-date='end']")).not.toBeNull();
+        document.querySelector('[data-period="7"]').click();
+        ticketPeriod = document.querySelector('[data-chart-period="ticket"]');
 
         ticketPeriod.value = "30";
         ticketPeriod.dispatchEvent(new Event("change", { bubbles: true }));

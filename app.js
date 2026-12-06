@@ -632,7 +632,6 @@
                     </summary>
                     <div class="language-popover"><span>Idioma disponível</span><strong><svg class="language-flag" viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#168447"/><path d="m12 2 9 6-9 6-9-6 9-6Z" fill="#F5D34F"/><circle cx="12" cy="8" r="3.3" fill="#2453A6"/></svg> Português (Brasil)</strong><small>PT-BR · idioma atual</small></div>
                 </details>
-                <span class="demo-badge">Modo local</span>
                 <button class="admin-profile" type="button" data-action="profile" aria-label="Abrir perfil de ${escapeHtml(fullName())}">
                     <span class="avatar" aria-hidden="true">${escapeHtml(initials(fullName()))}</span>
                     <span><small>Administrador</small><strong>${escapeHtml(fullName())}</strong></span>
@@ -1032,7 +1031,7 @@
         const visitStamps = filterByDateRange(dashboard.stampEvents || [], "dataHora", visitRange);
         return `${state.dashboardLoading ? `<div class="grid grid-4">${Array.from({ length: 4 }, () => `<div class="card stack"><div class="skeleton" style="width:45%"></div><div class="skeleton" style="height:34px"></div><div class="skeleton"></div></div>`).join("")}</div>` : ""}
             ${state.dashboardError ? `<div class="alert alert-error" role="alert"><p>${escapeHtml(state.dashboardError)} <button class="btn btn-quiet btn-small" type="button" data-action="refresh-dashboard">Tentar novamente</button></p></div>` : ""}
-            <div class="filter-row">
+            <div class="filter-row dashboard-period-toolbar ${state.selectedPeriod === "custom" ? "has-custom-period" : ""}">
                 <h2 class="sr-only">Período dos indicadores</h2>
                 <div class="period-pills" aria-label="Período dos indicadores">
                     ${[["today", "Hoje"], ["7", "Últimos 7 dias"], ["30", "Últimos 30 dias"], ["custom", "Personalizado"]].map(([value, label]) => `<button class="pill" type="button" data-period="${value}" aria-pressed="${state.selectedPeriod === value}">${label}</button>`).join("")}
@@ -1428,7 +1427,7 @@
         }
         const width = 720;
         const height = 250;
-        const padding = { top: 22, right: 22, bottom: 66, left: 54 };
+        const padding = { top: 22, right: 30, bottom: 48, left: 54 };
         const maximum = Math.max(10, ...points.map((point) => point.value));
         const x = (index) => padding.left + (points.length === 1 ? (width - padding.left - padding.right) / 2 : index * (width - padding.left - padding.right) / (points.length - 1));
         const y = (value) => padding.top + (height - padding.top - padding.bottom) * (1 - value / maximum);
@@ -1440,8 +1439,8 @@
         }).join("");
         const circles = points.map((point, index) => {
             const labelX = x(index);
-            const labelY = height - 12;
-            return `<g><circle class="chart-point" cx="${labelX}" cy="${y(point.value)}" r="4"><title>${formatDate(point.date)}: ${formatCurrency(point.value)}</title></circle><text x="${labelX}" y="${labelY}" text-anchor="end" transform="rotate(-42 ${labelX} ${labelY})" class="chart-axis-text chart-date-label">${escapeHtml(formatDate(point.date).slice(0, 5))}</text></g>`;
+            const labelY = height - 14;
+            return `<g><circle class="chart-point" cx="${labelX}" cy="${y(point.value)}" r="4"><title>${formatDate(point.date)}: ${formatCurrency(point.value)}</title></circle><text x="${labelX}" y="${labelY}" text-anchor="middle" class="chart-axis-text chart-date-label">${escapeHtml(formatDate(point.date).slice(0, 5))}</text></g>`;
         }).join("");
         return `<div class="dashboard-line-chart" role="img" aria-label="Evolução do ticket médio ao longo do tempo"><svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">${grid}<path class="chart-line" d="${path}"/>${circles}</svg></div>`;
     }
