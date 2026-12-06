@@ -280,6 +280,7 @@ describe("local interface interactions", () => {
         else delete URL.createObjectURL;
 
         document.querySelector('[data-admin-tab="feedbacks"]').click();
+        expect(document.querySelector(".dashboard-header")).toBeNull();
         expect(document.querySelector(".dashboard-rating-card #rating-notes-heading").textContent).toBe("Notas das avaliações");
         expect(document.querySelectorAll("[data-rating-filter]")).toHaveLength(0);
         const feedbackRating = document.querySelector("[data-feedback-rating-filter]");
@@ -329,6 +330,7 @@ describe("local interface interactions", () => {
         expect(document.querySelector('[data-feedback-date="end"]').value).toBe("");
 
         document.querySelector('[data-admin-tab="clients"]').click();
+        expect(document.querySelector(".dashboard-header")).toBeNull();
 
         const tableHeaders = [...document.querySelectorAll(".client-table th")].map((header) => header.textContent);
         expect(tableHeaders).toContain("Ticket Médio");

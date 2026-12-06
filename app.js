@@ -1008,10 +1008,10 @@
                 <button type="button" data-action="toggle-admin-sidebar" aria-controls="admin-sidebar" aria-expanded="${state.adminSidebarOpen}" aria-label="Abrir menu administrativo">${adminIcon("menu")}</button>
             </header>
         <main id="main-content" class="page page-wide admin-main" role="main">
-            <div class="dashboard-header page-heading">
+            ${state.adminTab === "overview" ? `<div class="dashboard-header page-heading">
                 <div><p class="eyebrow">Visão do estabelecimento</p><h1>Painel Administrativo</h1><p>Olá, ${escapeHtml(fullName())}. Acompanhe a fidelidade e a experiência dos clientes.</p></div>
                 <span class="badge">Perfil administrativo</span>
-            </div>
+            </div>` : ""}
             ${state.adminTab === "clients"
                 ? clientInsightsScreen(users)
                 : state.adminTab === "feedbacks"
