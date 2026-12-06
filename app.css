@@ -2530,3 +2530,103 @@ h3 {
     .loyalty-steps,
     .event-card-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* Acessibilidade: controles independentes do #app e posicionados no lado oposto ao VLibras. */
+.accessibility-toggle {
+    position: fixed;
+    left: 18px;
+    right: auto;
+    bottom: 18px;
+    z-index: 2147483647;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 10px 14px;
+    border: 2px solid var(--cor-primaria);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--cor-primaria);
+    box-shadow: 0 4px 18px rgba(43, 33, 28, .18);
+    cursor: pointer;
+    font-weight: 700;
+}
+.accessibility-toggle span[aria-hidden="true"] { font-size: 1.25em; }
+.accessibility-panel[hidden] { display: none !important; }
+.accessibility-panel {
+    position: fixed;
+    left: 18px;
+    right: auto;
+    bottom: 74px;
+    z-index: 2147483647;
+    width: min(360px, calc(100vw - 32px));
+    max-height: min(75vh, 560px);
+    overflow: auto;
+    padding: 18px;
+    border: 2px solid var(--cor-primaria);
+    border-radius: 16px;
+    background: #fff;
+    color: #2b211c;
+    box-shadow: 0 12px 36px rgba(43, 33, 28, .24);
+    isolation: isolate;
+}
+.accessibility-panel-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.accessibility-panel h2 { margin:0 0 12px; font-size:1.25rem; color:#2b211c; }
+.accessibility-close { border:0; background:transparent; color:#2b211c; font-size:1.8rem; cursor:pointer; line-height:1; }
+.accessibility-panel fieldset { margin:12px 0; padding:12px; border:1px solid #d8c9bc; border-radius:10px; }
+.accessibility-panel legend { padding:0 5px; font-weight:700; color:#2b211c; }
+.accessibility-options { display:flex; flex-wrap:wrap; gap:8px; }
+.accessibility-panel button[data-font-scale], .accessibility-reset {
+    border:1px solid #5c2a16; border-radius:8px; padding:8px 10px;
+    background:#f6e3ba; color:#2b211c; cursor:pointer; font-weight:600;
+}
+.accessibility-panel button[aria-pressed="true"] { outline:3px solid #5c2a16; outline-offset:2px; }
+.accessibility-select-label { display:block; margin-bottom:6px; color:#2b211c; }
+.accessibility-panel select { width:100%; min-height:40px; padding:8px; border:1px solid #5c2a16; border-radius:8px; background:#fff; color:#2b211c; }
+.accessibility-reset { width:100%; margin-top:4px; }
+
+/* Alto contraste: fundo escuro consistente evita texto claro sobre cartões brancos. */
+body.accessibility-high-contrast #app,
+body.accessibility-high-contrast #app :is(section,article,div,header,footer,nav,aside,main,form,fieldset,li,td,th) {
+    background-color: #000 !important;
+    color: #ff0 !important;
+    border-color: #ff0 !important;
+}
+body.accessibility-high-contrast #app :is(p,span,label,small,strong,em,h1,h2,h3,h4,h5,h6,legend,li,td,th,summary) {
+    color: #ff0 !important;
+}
+body.accessibility-high-contrast #app :is(button,input,select,textarea) {
+    background-color: #000 !important;
+    color: #ff0 !important;
+    border: 2px solid #ff0 !important;
+}
+body.accessibility-high-contrast #app a,
+body.accessibility-high-contrast #app a :is(span,strong) { color: #0ff !important; }
+body.accessibility-high-contrast #app :is(input,textarea)::placeholder { color: #ff0 !important; opacity: 1; }
+body.accessibility-high-contrast .accessibility-panel {
+    background-color: #000 !important;
+    color: #ff0 !important;
+    border-color: #ff0 !important;
+}
+body.accessibility-high-contrast .accessibility-panel :is(h2,legend,label,.accessibility-select-label) { color:#ff0 !important; }
+body.accessibility-high-contrast .accessibility-panel fieldset { background-color:#000 !important; border-color:#ff0 !important; }
+body.accessibility-high-contrast .accessibility-panel :is(button,select) {
+    background-color:#000 !important; color:#ff0 !important; border:2px solid #ff0 !important;
+}
+body.accessibility-high-contrast .accessibility-toggle {
+    background-color:#000 !important; color:#ff0 !important; border-color:#ff0 !important;
+}
+body.accessibility-inverted-contrast #app,
+body.accessibility-inverted-contrast #toast-region {
+    filter: invert(1) hue-rotate(180deg);
+}
+body.accessibility-inverted-contrast #app img,
+body.accessibility-inverted-contrast #app video,
+body.accessibility-inverted-contrast #app canvas {
+    filter: invert(1) hue-rotate(180deg);
+}
+@media (max-width: 480px) {
+    .accessibility-toggle { left:12px; right:auto; bottom:12px; padding:9px 11px; }
+    .accessibility-panel { left:12px; right:auto; bottom:68px; width:min(360px, calc(100vw - 24px)); }
+}
