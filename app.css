@@ -1081,6 +1081,12 @@ h3 {
     gap: 20px;
 }
 
+.dashboard-header h1 {
+    color: var(--cor-primaria);
+    font-size: 1.5rem;
+    line-height: 1.25;
+}
+
 .kpi-card {
     min-height: 128px;
 }
