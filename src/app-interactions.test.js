@@ -163,7 +163,7 @@ describe("local interface interactions", () => {
 
         expect(document.querySelector(".site-header")).toBeNull();
         expect(document.querySelector(".admin-sidebar")).not.toBeNull();
-        expect(document.querySelector(".admin-sidebar-brand").textContent).toContain("Hachi Conecta");
+        expect(document.querySelector(".admin-sidebar-brand").textContent).toContain("Hachi");
         expect(document.querySelector(".admin-sidebar-brand").textContent).toContain("Área administrativa");
         expect(document.querySelector(".admin-profile").textContent).toContain("Leonardo");
         expect(document.querySelector(".admin-sidebar [data-action='screen-help']")).not.toBeNull();

@@ -1,4 +1,4 @@
-# Hachi Conecta — Interface Web
+# Hachi — Interface Web
 
 Aplicação web responsiva do programa de fidelidade e feedback da Hachi Crepe & Taiyaki. A interface usa HTML, CSS e JavaScript vanilla; o Vite serve a aplicação e executa o build, sem integração ativa com APIs.
 

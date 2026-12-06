@@ -562,9 +562,9 @@
         return `<header class="site-header" role="banner">
             <div class="header-actions">
                 ${back ? `<button class="btn btn-quiet btn-small" type="button" data-route="${escapeHtml(back)}" aria-label="Voltar para a tela anterior">← Voltar</button>` : ""}
-                <a class="brand" href="#home" data-route="home" aria-label="Hachi Conecta, página inicial">
+                <a class="brand" href="#home" data-route="home" aria-label="Hachi, página inicial">
                     <img src="assets/HachiLogo.png" alt="Hachi Crepe &amp; Taiyaki - logotipo oficial">
-                    <span class="brand-copy"><strong>Hachi Conecta</strong><span>${admin ? "Área administrativa" : "Fidelidade &amp; experiência"}</span></span>
+                    <span class="brand-copy"><strong>Hachi</strong><span>${admin ? "Área administrativa" : "Fidelidade &amp; experiência"}</span></span>
                 </a>
                 ${title ? `<span class="language-chip">${escapeHtml(title)}</span>` : ""}
             </div>
@@ -610,7 +610,7 @@
         <aside id="admin-sidebar" class="admin-sidebar ${state.adminSidebarOpen ? "is-open" : ""}" aria-label="Navegação administrativa">
             <div class="admin-sidebar-brand">
                 <img src="assets/HachiLogo.png" alt="Hachi Crepe &amp; Taiyaki - logotipo oficial">
-                <span><strong>Hachi Conecta</strong><small>Área administrativa</small></span>
+                <span><strong>Hachi</strong><small>Área administrativa</small></span>
                 <button class="admin-sidebar-close" type="button" data-action="close-admin-sidebar" aria-label="Fechar menu">${adminIcon("close")}</button>
             </div>
             <nav class="admin-sidebar-nav" aria-label="Seções da dashboard">
@@ -660,7 +660,7 @@
                     <p class="eyebrow">Desde 2011 · Um pedacinho do Japão na Liberdade</p>
                     <h1 id="home-title">Seu momento doce tem lugar na Hachi.</h1>
                     <p class="home-hero-lead">Crepes japoneses, taiyakis feitos na hora e encontros cheios de afeto no coração de São Paulo.</p>
-                    <div class="loyalty-promise"><span class="loyalty-promise-icon" aria-hidden="true">✦</span><p><strong>Hachi Conecta</strong><br>A cada compra a partir de <strong>R$ 40,00</strong>, ganhe 1 selo. Junte 12 e troque por um item elegível do cardápio.</p></div>
+                    <div class="loyalty-promise"><span class="loyalty-promise-icon" aria-hidden="true">✦</span><p><strong>Hachi</strong><br>A cada compra a partir de <strong>R$ 40,00</strong>, ganhe 1 selo. Junte 12 e troque por um item elegível do cardápio.</p></div>
                     <div class="home-actions">
                         <button class="btn btn-dark" type="button" data-route="register-1">Criar conta / Participar</button>
                         <button class="btn btn-secondary" type="button" data-route="login">Entrar na conta</button>
@@ -677,12 +677,12 @@
                     <article class="specialty-card"><img class="specialty-image" src="assets/menu-drinks.svg" alt="Ilustração de bebidas geladas e frappes"><p class="eyebrow">Sabores da estação</p><h3>Bebidas &amp; sazonais</h3><p>Parfaits, cafés especiais e frappes, além de menus temáticos de Páscoa, Festa Junina, Dia dos Namorados, Halloween, Natal e Matsuris.</p></article>
                 </div>
                 <section class="loyalty-how" aria-labelledby="loyalty-how-title">
-                    <div class="section-heading"><div><p class="eyebrow">Hachi Conecta</p><h2 id="loyalty-how-title">Sua próxima cortesia em 5 passos</h2></div><p>Um jeito simples de transformar suas visitas em recompensas.</p></div>
+                    <div class="section-heading"><div><p class="eyebrow">Hachi</p><h2 id="loyalty-how-title">Sua próxima cortesia em 5 passos</h2></div><p>Um jeito simples de transformar suas visitas em recompensas.</p></div>
                     <ol class="loyalty-steps">
                         <li><span>01</span><h3>Faça uma compra</h3><p>Compras a partir de R$ 40,00 contam para o programa.</p></li>
                         <li><span>02</span><h3>Receba seu código</h3><p>A equipe gera um código ou QR Code após a compra elegível.</p></li>
                         <li><span>03</span><h3>Valide no cartão</h3><p>Entre na sua conta e escaneie o QR Code ou digite o código.</p></li>
-                        <li><span>04</span><h3>Junte 12 selos</h3><p>Acompanhe seu progresso no cartão Hachi Conecta.</p></li>
+                        <li><span>04</span><h3>Junte 12 selos</h3><p>Acompanhe seu progresso no cartão Hachi.</p></li>
                         <li><span>05</span><h3>Escolha sua cortesia</h3><p>Troque os 12 selos por um item elegível do cardápio.</p></li>
                     </ol>
                 </section>
@@ -701,7 +701,7 @@
                 </section>
             </section>
             <section class="home-hub section-block" aria-labelledby="hub-title">
-                <div class="section-heading"><div><p class="eyebrow">Hachi Conecta</p><h2 id="hub-title">O que você deseja fazer agora?</h2></div><p>Escolha seu próximo passo. Os recursos de fidelidade funcionam localmente neste protótipo.</p></div>
+                <div class="section-heading"><div><p class="eyebrow">Hachi</p><h2 id="hub-title">O que você deseja fazer agora?</h2></div><p>Escolha seu próximo passo. Os recursos de fidelidade funcionam localmente neste protótipo.</p></div>
                 <div class="hub-grid">
                     <button class="hub-card" type="button" data-route="loyalty"><span aria-hidden="true">✦</span><strong>Meu cartão fidelidade</strong><small>Acompanhe seus 12 selos e resgate recompensas.</small></button>
                     <button class="hub-card" type="button" data-action="hub-validate"><span aria-hidden="true">⌁</span><strong>Validar código / QR Code</strong><small>Registre o código recebido no balcão após a compra.</small></button>
@@ -1614,7 +1614,7 @@
         const previousSatisfied = satisfiedFeedbackRate(previousFeedbacks);
         const periodLabel = periodRangeLabel(currentRange);
         const rows = [
-            ["Relatório Hachi Conecta", "Período", periodLabel, ""],
+            ["Relatório Hachi", "Período", periodLabel, ""],
             ["Indicadores", "Total Vendido", formatCurrency(totalSold), currencyMetricTrend(totalSold, previousTotalSold).label],
             ["Indicadores", "Ticket Médio", formatCurrency(averageTicket), currencyMetricTrend(averageTicket, previousAverageTicket).label],
             ["Indicadores", "Novos Clientes", periodCustomers.length, metricTrend(periodCustomers.length, previousCustomers.length, days).label],
@@ -1739,7 +1739,7 @@
     }
 
     function footer() {
-        return `<footer class="app-footer">Hachi Conecta · Uma experiência mais próxima, visita após visita.</footer>`;
+        return `<footer class="app-footer">Hachi · Uma experiência mais próxima, visita após visita.</footer>`;
     }
 
     function screenContent() {
@@ -2039,7 +2039,7 @@
         const screens = {
             home: {
                 title: "Página inicial",
-                intro: "Conheça a Hachi, descubra os caminhos principais e entenda o programa Hachi Conecta.",
+                intro: "Conheça a Hachi, descubra os caminhos principais e entenda o programa Hachi.",
                 steps: ["Criar conta / Participar abre o cadastro em duas etapas.", "Entrar na conta leva ao login; o acesso de demonstração fica no final da página.", "Explorar cardápio abre a lista de produtos e suas categorias.", "Os cinco passos explicam como validar uma compra e trocar os 12 selos.", "Os cartões de navegação abrem fidelidade, validação de código e feedback."]
             },
             "register-1": {
