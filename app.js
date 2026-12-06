@@ -77,6 +77,24 @@
     let modalCloseTimer = null;
     let lastRenderedScreen = null;
 
+    function configureVLibrasWidget() {
+        if (!document.querySelector("script[data-vlibras-widget]")) return;
+        const positionButton = () => {
+            const accessButton = window.VLibrasWidget?.access;
+            if (!accessButton) return false;
+            accessButton.style.top = "auto";
+            accessButton.style.right = "max(16px, env(safe-area-inset-right))";
+            accessButton.style.bottom = "max(16px, env(safe-area-inset-bottom))";
+            return true;
+        };
+        if (positionButton()) return;
+        const observer = new MutationObserver(() => {
+            if (positionButton()) observer.disconnect();
+        });
+        observer.observe(document.body, { childList: true });
+        window.setTimeout(() => observer.disconnect(), 10000);
+    }
+
     function routeFromHash() {
         const route = window.location.hash.replace(/^#\/?/, "").split("?")[0];
         return routeNames.has(route) ? route : "home";
@@ -3170,6 +3188,7 @@
     app.addEventListener("pointerout", handleRatingPointerOut);
     document.addEventListener("keydown", handleKeydown);
 
+    configureVLibrasWidget();
     if (!window.location.hash) window.location.hash = "home";
     if (!enforceRouteAccess(state.screen)) {
         render();
