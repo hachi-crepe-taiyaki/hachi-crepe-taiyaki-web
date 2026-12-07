@@ -1,10 +1,12 @@
+import { autenticarUsuario, cadastrarUsuario, obterMensagemErro } from "./api.js";
+
 (() => {
     "use strict";
 
     /*
-     * Integração com a API desativada para execução local.
-     * Endpoints para reativação futura:
-     * POST /usuarios, POST /usuarios/login, GET /usuarios,
+     * Integração ativa com a API: POST /usuarios (cadastro).
+     * Os demais fluxos ainda utilizam os dados locais de demonstração:
+     * POST /usuarios/login, GET /usuarios,
      * GET /produtos, GET /categorias, GET /feedbacks,
      * POST /usuarios/{id}/selos, POST /usuarios/{id}/resgatarItem,
      * POST /usuarios/feedback, PUT/DELETE /usuarios/{id},
@@ -2246,32 +2248,20 @@
             telefone: phone,
             dtNasc: state.registerDraft.birthDate,
             cidade: city,
-            regiao: region,
-            cep: postalCode
+            regiao: region
         };
         saveRegisterDraft({ ...state.registerDraft, phone, email, postalCode, city, region });
         setBusy(submitButton, true);
         try {
-            const database = getDemoDatabase();
-            if (database.users.some((user) => user.email.toLowerCase() === email)) {
-                throw new Error("Este e-mail já está cadastrado. Entre na sua conta.");
-            }
-            const user = {
-                idUsuario: Date.now(),
-                ...payload,
-                funcao: 0,
-                statusUsuario: 1,
-                selos: 0,
-                criadoEm: new Date().toISOString()
-            };
-            database.users.push(user);
-            saveDemoDatabase(database);
-            saveSessionUser(user);
+            await cadastrarUsuario(payload);
             clearRegisterDraft();
-            showToast("Conta criada. Que bom ter você por aqui!", "success");
-            navigateRoute(routeForUser());
+            state.alert = {
+                type: "success",
+                message: "Sua conta foi criada com sucesso! Entre com seu e-mail e senha para acessar o Hachi Conecta."
+            };
+            go("login", { preserveAlert: true });
         } catch (error) {
-            showFormError(form, error.message);
+            showFormError(form, obterMensagemErro(error));
         } finally {
             setBusy(submitButton, false);
         }
@@ -2285,21 +2275,25 @@
             showFormError(form, "Informe um e-mail válido e sua senha.");
             return;
         }
-        const user = getDemoDatabase().users.find((entry) =>
-            entry.email.toLowerCase() === email &&
-            entry.senha === password &&
-            Number(entry.statusUsuario) === 1
-        );
-        if (!user) {
-            showFormError(form, "E-mail ou senha incorretos. Cadastre uma conta neste navegador ou use um acesso de demonstração.");
-            return;
+
+        setBusy(submitButton, true);
+        try {
+            const usuario = await autenticarUsuario({ email, senha: password });
+            if (!usuario || usuario.idUsuario == null || usuario.funcao == null) {
+                throw new Error("A API não retornou os dados necessários para iniciar sua sessão.");
+            }
+
+            saveSessionUser(usuario);
+            state.dashboardLoaded = false;
+            state.productsLoaded = false;
+            state.attendantCode = null;
+            showToast("Login realizado com sucesso!", "success");
+            navigateRoute(routeForUser());
+        } catch (error) {
+            showFormError(form, obterMensagemErro(error));
+        } finally {
+            setBusy(submitButton, false);
         }
-        saveSessionUser(user);
-        state.dashboardLoaded = false;
-        state.productsLoaded = false;
-        state.attendantCode = null;
-        showToast("Acesso local iniciado neste navegador.", "success");
-        navigateRoute(routeForUser());
     }
 
     function loginDemo(role) {
