@@ -780,7 +780,7 @@ import { autenticarUsuario, cadastrarUsuario, obterMensagemErro } from "./api.js
             <section class="panel">
                 ${alertMarkup()}
                 <form id="register-step-two" class="form-grid" novalidate>
-                    ${field({ id: "phone", label: "Contato", type: "tel", value: draft.phone || "", placeholder: "+55 (11) 91234-5678", required: true, autocomplete: "tel", inputmode: "tel" })}
+                    ${field({ id: "phone", label: "Contato", type: "tel", value: draft.phone || "", placeholder: "(11) 91234-5678", required: true, autocomplete: "tel", inputmode: "tel" })}
                     ${field({ id: "email", label: "E-mail", type: "email", value: draft.email || "", placeholder: "email@seuemail.com", required: true, autocomplete: "email" })}
                     ${field({ id: "postal-code", label: "CEP (opcional)", value: draft.postalCode || "", placeholder: "00000-000", autocomplete: "postal-code", inputmode: "numeric", hint: "O endereço não é consultado automaticamente." })}
                     ${field({ id: "city", label: "Cidade", value: draft.city || "", placeholder: "Ex.: São Paulo", required: true, autocomplete: "address-level2" })}
