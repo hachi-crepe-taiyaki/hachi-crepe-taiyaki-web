@@ -4,16 +4,41 @@
       <stop stop-color="#FFF8E9"/>
       <stop offset="1" stop-color="#F1D5A5"/>
     </linearGradient>
-    <linearGradient id="fish" x1="83" y1="72" x2="282" y2="176" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F5D184"/>
-      <stop offset="1" stop-color="#D88E3F"/>
+    <linearGradient id="fish" x1="70" y1="70" x2="300" y2="180" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F6D590"/>
+      <stop offset="1" stop-color="#D4883B"/>
     </linearGradient>
+    <path id="body" d="M64 132C68 104 100 82 150 80C210 78 250 94 268 120C250 148 210 164 150 166C100 168 72 156 64 132Z"/>
+    <clipPath id="bodyClip"><use href="#body"/></clipPath>
   </defs>
+
   <rect width="360" height="240" rx="24" fill="url(#background)"/>
-  <ellipse cx="180" cy="180" rx="116" ry="25" fill="#AE7239" opacity=".14"/>
-  <path d="M79 122c24-39 67-58 119-52 27 3 47 15 63 36l42-26-13 44 13 44-42-26c-16 21-36 33-63 36-52 6-95-13-119-52l-26 16 8-20-8-20 26 16Z" fill="url(#fish)" stroke="#9D592D" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M102 114c19-20 48-30 83-30m-78 50c26 14 54 18 82 13m-67-54c7 6 13 13 18 21m8-27c7 6 13 14 17 23m12-21c7 6 13 14 16 23" stroke="#B87636" stroke-width="4" stroke-linecap="round" opacity=".65"/>
-  <circle cx="242" cy="112" r="6" fill="#573225"/>
-  <path d="M81 91 62 73l25 5m-8 72-20 20 27-6m177-56 23-13-8 26m-8 30 25 13-8-27" fill="#E8AC5D" stroke="#9D592D" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M117 103c15-12 33-19 55-21m-58 50c20 8 41 11 61 8" stroke="#FFF0CF" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+  <ellipse cx="184" cy="182" rx="118" ry="22" fill="#AE7239" opacity=".14"/>
+
+  <!-- dorsal fin -->
+  <path d="M150 82C156 60 172 54 188 62C196 66 200 74 198 82Z" fill="#E8AC5D" stroke="#9D592D" stroke-width="5" stroke-linejoin="round"/>
+  <!-- tail fin (leque) -->
+  <path d="M258 120L326 82C314 108 314 132 326 158L258 122C286 128 286 112 258 120Z" fill="#E8AC5D" stroke="#9D592D" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- corpo -->
+  <use href="#body" fill="url(#fish)" stroke="#9D592D" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- textura quadriculada (waffle), recortada no corpo -->
+  <g clip-path="url(#bodyClip)" stroke="#B87636" stroke-width="3" opacity=".5" stroke-linecap="round">
+    <path d="M78 66 178 166M108 66 208 166M138 66 238 166M168 66 268 166M198 66 298 166"/>
+    <path d="M178 66 78 166M208 66 108 166M238 66 138 166M268 66 168 166M298 66 198 166"/>
+  </g>
+  <!-- brilho no dorso -->
+  <path d="M96 100C118 86 148 80 182 82" clip-path="url(#bodyClip)" stroke="#FFF0CF" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+  <!-- linha da cabeça/guelra -->
+  <path d="M128 86C120 110 122 138 134 160" stroke="#9D592D" stroke-width="4" stroke-linecap="round" opacity=".55" fill="none"/>
+
+  <!-- nadadeira peitoral -->
+  <path d="M116 146C104 168 118 180 142 164Z" fill="#E8AC5D" stroke="#9D592D" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- olho -->
+  <circle cx="94" cy="116" r="9" fill="#573225"/>
+  <circle cx="90.5" cy="112.5" r="3" fill="#FFF4E3"/>
+  <!-- boca -->
+  <path d="M66 136C74 142 82 142 90 137" stroke="#9D592D" stroke-width="4" stroke-linecap="round" fill="none"/>
 </svg>

@@ -50,6 +50,7 @@ import { autenticarUsuario, cadastrarUsuario, obterMensagemErro } from "./api.js
         showAllLocations: false,
         adminTab: "overview",
         adminSidebarOpen: false,
+        adminSidebarCollapsed: false,
         clientSearch: "",
         clientLoyaltyFilter: "all",
         clientLocationFilter: "all",
@@ -615,7 +616,9 @@ import { autenticarUsuario, cadastrarUsuario, obterMensagemErro } from "./api.js
             help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 1 1 4.83 2.38c-1.1.8-1.93 1.4-1.93 2.62M12 18h.01"/>',
             logout: '<path d="M10 17l5-5-5-5M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>',
             menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-            close: '<path d="m6 6 12 12M18 6 6 18"/>'
+            close: '<path d="m6 6 12 12M18 6 6 18"/>',
+            collapse: '<path d="M15 6l-6 6 6 6"/>',
+            expand: '<path d="M9 6l6 6-6 6"/>'
         };
         return `<svg class="admin-icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || ""}</svg>`;
     }
@@ -631,6 +634,7 @@ import { autenticarUsuario, cadastrarUsuario, obterMensagemErro } from "./api.js
             <div class="admin-sidebar-brand">
                 <img src="assets/HachiLogo.png" alt="Hachi Crepe &amp; Taiyaki - logotipo oficial">
                 <span><strong>Hachi</strong><small>Área administrativa</small></span>
+                <button class="admin-sidebar-collapse" type="button" data-action="toggle-admin-collapse" aria-label="${state.adminSidebarCollapsed ? "Expandir menu" : "Recolher menu"}" title="${state.adminSidebarCollapsed ? "Expandir menu" : "Recolher menu"}">${adminIcon("collapse")}</button>
                 <button class="admin-sidebar-close" type="button" data-action="close-admin-sidebar" aria-label="Fechar menu">${adminIcon("close")}</button>
             </div>
             <nav class="admin-sidebar-nav" aria-label="Seções da dashboard">
@@ -808,7 +812,7 @@ import { autenticarUsuario, cadastrarUsuario, obterMensagemErro } from "./api.js
                 <form id="login-form" class="form-grid" novalidate>
                     ${field({ id: "login-email", name: "email", label: "E-mail", type: "email", placeholder: "email@seuemail.com", required: true, autocomplete: "email" })}
                     ${field({ id: "login-password", name: "password", label: "Senha", type: "password", placeholder: "Sua senha", required: true, autocomplete: "current-password" })}
-                    <p class="field-hint">Acessos de exemplo: camila@demo.hachi, leonardo@demo.hachi ou julia@demo.hachi. Senha: hachi123.</p>
+                    <p class="field-hint">Acesso de teste: <strong>teste.ana@hachi.com</strong> · senha <strong>Marley123!</strong></p>
                     <div class="form-footer">
                         <a class="text-link" href="#" data-action="forgot-password">Esqueci minha senha</a>
                         <span class="muted">Não possui uma conta? <a href="#register-1" data-route="register-1">Faça seu cadastro</a></span>
@@ -831,7 +835,7 @@ import { autenticarUsuario, cadastrarUsuario, obterMensagemErro } from "./api.js
         }).join("");
 
         return `${header({ authenticated: true })}
-        <main id="main-content" class="page page-medium" role="main">
+        <main id="main-content" class="page page-loyalty" role="main">
             <div class="page-heading">
                 <p class="eyebrow">Olá, ${escapeHtml(fullName().split(/\s+/)[0])}</p>
                 <h1>Minha fidelidade</h1>
@@ -889,7 +893,7 @@ import { autenticarUsuario, cadastrarUsuario, obterMensagemErro } from "./api.js
             ["Cidade", [user.cidade, user.regiao].filter(Boolean).join(" · ") || "Não informado"]
         ];
         return `${header({ back: "loyalty", title: "Perfil", authenticated: true })}
-        <main id="main-content" class="page page-narrow" role="main">
+        <main id="main-content" class="page page-narrow page-profile" role="main">
             <div class="page-heading"><p class="eyebrow">Sua conta</p><h1>Perfil</h1></div>
             <section class="panel">
                 <div class="profile-summary">
@@ -1020,7 +1024,7 @@ import { autenticarUsuario, cadastrarUsuario, obterMensagemErro } from "./api.js
             { label: "Clientes Satisfeitos", value: `${satisfied.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`, note: `${periodFeedbacks.filter((item) => Number(item.nota) >= 4).length} de ${periodFeedbacks.length} avaliações com nota 4 ou 5`, trend: percentagePointTrend(satisfied, previousSatisfied) }
         ];
         const currentSection = { overview: "Desempenho", clients: "Clientes", feedbacks: "Feedbacks" }[state.adminTab] || "Desempenho";
-        return `<div class="admin-shell">
+        return `<div class="admin-shell ${state.adminSidebarCollapsed ? "is-collapsed" : ""}">
         ${adminSidebar()}
         <div class="admin-workspace">
             <header class="admin-mobile-header">
@@ -2875,6 +2879,10 @@ import { autenticarUsuario, cadastrarUsuario, obterMensagemErro } from "./api.js
             case "close-admin-sidebar":
                 state.adminSidebarOpen = false;
                 render();
+                break;
+            case "toggle-admin-collapse":
+                state.adminSidebarCollapsed = !state.adminSidebarCollapsed;
+                render({ preserveFocus: target });
                 break;
             case "product-details":
                 openModal("product-details", { productId: target.dataset.productId });
