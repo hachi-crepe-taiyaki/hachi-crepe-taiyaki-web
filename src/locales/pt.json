@@ -11,5 +11,18 @@
     "login": "Entrar",
     "title": "Hachi Fidelidade",
     "selectLanguage": "Selecionar idioma"
+  },
+  "login": {
+    "title": "Entre na sua conta",
+    "subtitle": "Que bom ter você por aqui. Confira seus pontos",
+    "form": {
+      "input": {
+        "email": "E-mail",
+        "password": "Senha"
+      },
+      "forgot": "Esqueci minha senha",
+      "registerAsk": "Não possui uma conta?",
+      "registerLink": "Faça o seu cadastro"
+    }
   }
 }

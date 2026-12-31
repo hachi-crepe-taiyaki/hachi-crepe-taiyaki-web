@@ -1,9 +1,8 @@
-import { Link } from 'react-router-dom';
+import Navbar from "../../components/Navbar/Navbar";
 
+/**
+* Página inicial
+*/
 export default function Index() {
-  return <>
-    <nav>
-      <Link to="/login">Login</Link>
-    </nav>
-  </>
+  return <Navbar />
 }

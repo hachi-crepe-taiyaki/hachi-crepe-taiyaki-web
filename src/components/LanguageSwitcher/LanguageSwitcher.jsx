@@ -75,6 +75,9 @@ function FlagIcon({ lang }) {
   );
 }
 
+/**
+* Componente de troca de idioma
+*/
 export default function LanguageSwitcher() {
   const { t, i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
