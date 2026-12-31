@@ -3,5 +3,13 @@
     "title": "Page not found",
     "description": "The address you accessed does not exist or has been moved.",
     "backHome": "Back to home"
+  },
+  "nav": {
+    "ariaLabel": "Main navigation",
+    "home": "Home",
+    "menu": "Menu",
+    "login": "Sign in",
+    "title": "Hachi Loyalty",
+    "selectLanguage": "Select language"
   }
 }

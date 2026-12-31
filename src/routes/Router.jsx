@@ -3,6 +3,9 @@ import Index from "../pages/Index/Index";
 import Login from "../pages/Login/Login";
 import NotFound from "../pages/NotFound/NotFound";
 
+/**
+* Rotas da aplicação
+*/
 export const router = createBrowserRouter([
   {
     path: "/",

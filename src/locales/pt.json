@@ -3,5 +3,13 @@
     "title": "Página não encontrada",
     "description": "O endereço que você acessou não existe ou foi movido.",
     "backHome": "Voltar para o início"
+  },
+  "nav": {
+    "ariaLabel": "Navegação principal",
+    "home": "Início",
+    "menu": "Cardápio",
+    "login": "Entrar",
+    "title": "Hachi Fidelidade",
+    "selectLanguage": "Selecionar idioma"
   }
 }

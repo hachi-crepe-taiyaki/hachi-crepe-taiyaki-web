@@ -9,10 +9,10 @@ import pt from "../locales/pt.json";
 const resources = {
   pt: { translation: pt },
   en: { translation: en },
-  ja: { translation: ja }
-}
+  ja: { translation: ja },
+};
 
-const supportedLangs = Object.keys(resources);
+const supportedLngs = Object.keys(resources);
 
 i18n
   .use(LanguageDetector)
@@ -20,7 +20,8 @@ i18n
   .init({
     resources,
     fallbackLng: "pt",
-    supportedLangs,
+    supportedLngs,
+    load: "languageOnly",
     interpolation: {
       escapeValue: false,
     },
@@ -32,7 +33,10 @@ i18n
  * @param {string | undefined} lng - Código do idioma ativo
  */
 const updateHtmlLang = (lng) => {
-  document.documentElement.lang = supportedLangs.includes(lng) ? lng : "pt-br";
+  const baseLang = lng?.split("-")[0];
+  document.documentElement.lang = supportedLngs.includes(baseLang)
+    ? baseLang
+    : "pt";
 };
 
 updateHtmlLang(i18n.resolvedLanguage || i18n.language);
