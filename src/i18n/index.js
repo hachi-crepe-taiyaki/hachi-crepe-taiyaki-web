@@ -12,15 +12,30 @@ const resources = {
   ja: { translation: ja }
 }
 
+const supportedLangs = Object.keys(resources);
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
     resources,
     fallbackLng: "pt",
+    supportedLangs,
     interpolation: {
       escapeValue: false,
     },
   });
+
+/**
+ * Atualiza o atributo `lang` da página dinamicamente.
+ *
+ * @param {string | undefined} lng - Código do idioma ativo
+ */
+const updateHtmlLang = (lng) => {
+  document.documentElement.lang = supportedLangs.includes(lng) ? lng : "pt-br";
+};
+
+updateHtmlLang(i18n.resolvedLanguage || i18n.language);
+i18n.on("languageChanged", updateHtmlLang);
 
 export default i18n;

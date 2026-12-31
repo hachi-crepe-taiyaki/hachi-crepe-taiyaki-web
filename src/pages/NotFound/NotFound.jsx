@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import hachiLogo from "../../assets/hachi-logo-icon.png";
+import Navbar from "../../components/Navbar/Navbar";
 import styles from "./NotFound.module.css";
 
 /**
@@ -11,6 +12,7 @@ export default function NotFound() {
 
   return (
     <main className={styles.page}>
+      <Navbar />
       <section className={styles.card} aria-labelledby="not-found-title">
         <img
           src={hachiLogo}
