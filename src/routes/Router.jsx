@@ -1,7 +1,7 @@
 import { createBrowserRouter } from "react-router-dom";
-import NotFound from "../pages/404NotFound";
-import Index from "../pages/Index";
-import Login from "../pages/Login";
+import Index from "../pages/Index/Index";
+import Login from "../pages/Login/Login";
+import NotFound from "../pages/NotFound/NotFound";
 
 export const router = createBrowserRouter([
   {

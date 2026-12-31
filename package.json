@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.2",
+    "@fontsource/playfair-display": "^6.0.2",
     "i18next": "^27.2.17",
     "i18next-browser-languagedetector": "^8.3.2",
     "react": "^19.3.1",

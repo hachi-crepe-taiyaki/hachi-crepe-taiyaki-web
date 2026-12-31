@@ -1,7 +1,7 @@
 {
   "notFound": {
     "title": "Página não encontrada",
-    "description": "O endereço que você accessou não existe ou foi movido.",
+    "description": "O endereço que você acessou não existe ou foi movido.",
     "backHome": "Voltar para o início"
   }
 }
