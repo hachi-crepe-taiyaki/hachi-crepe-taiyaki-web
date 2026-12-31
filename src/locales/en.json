@@ -1,0 +1,7 @@
+{
+  "notFound": {
+    "title": "Page not found",
+    "description": "The address you accessed does not exist or has been moved.",
+    "backHome": "Back to home"
+  }
+}
